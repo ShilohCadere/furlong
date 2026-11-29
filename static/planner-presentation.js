@@ -3,12 +3,55 @@
 'use strict';
 const values=o=>Object.values(o||{}),live=x=>x&&!x.archived;
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+function itineraryDates(s,sid,stops){
+ const dates=[s.scenarios[sid]?.startDate],stopIds=new Set(stops.map(st=>st.id));
+ for(const st of routeStops(s,sid)) dates.push(st.start,st.end);
+ for(const day of values(s.days)){
+  if(live(day)&&day.scenarioId===sid&&stopIds.has(day.stopId)) dates.push(itineraryDayDate(s,day));
+ }
+ return dates.filter(validDate).sort();
+}
+function optionDateReview(scheduledDates){
+ // Allow room for flights and stays immediately before or after the itinerary.
+ const paddingDays=30,earliest=C.dayNumber(scheduledDates[0])-paddingDays;
+ const latest=C.dayNumber(scheduledDates.at(-1))+paddingDays;
+ return item=>{
+  const fields=item.fields||{},issues={};
+  for(const [key,label] of [['startDate','Start date'],['endDate','End date']]){
+   const value=fields[key];
+   if(value==null||value==='') continue;
+   if(!validDate(value)) issues[key]=`${label} (${value}) is invalid.`;
+   else if(scheduledDates.length&&(C.dayNumber(value)<earliest||C.dayNumber(value)>latest)){
+    issues[key]=`${label} (${value}) is more than ${paddingDays} days outside this itinerary. Check the date and year.`;
+   }
+  }
+  const start=C.dayNumber(fields.startDate),end=C.dayNumber(fields.endDate);
+  // A flight can arrive on the previous local calendar day across the date line.
+  const difference=item.type==='flight'?1:0;
+  if(!Object.keys(issues).length&&start!==null&&end!==null&&end<start-difference){
+   return {dates:[],warnings:[`End date (${fields.endDate}) comes before start date (${fields.startDate}).`]};
+  }
+  return {dates:['startDate','endDate'].filter(key=>!issues[key]).map(key=>fields[key]).filter(validDate),warnings:Object.values(issues)};
+ };
+}
+function itineraryDateReview(s,sid){
+ const stops=C.stops(s,sid),dates=itineraryDates(s,sid,stops),warnings=[];
+ const review=optionDateReview(dates);
+ for(const group of C.groups(s,sid)){
+  const option=s.options[group.selectedId];
+  if(!live(option)||option.scenarioId!==sid||option.groupId!==group.id) continue;
+  const result=review(option);
+  dates.push(...result.dates);
+  if(result.warnings.length) warnings.push({group,option,messages:result.warnings});
+  for(const part of (option.parts||[]).filter(live)){
+   const {warnings:messages}=review(part);
+   if(messages.length) warnings.push({group,option,part,messages});
+  }
+ }
+ return {dates,warnings,stops};
+}
 function tripContext(s,sid){
- const stops=C.stops(s,sid),dates=[];
- const add=d=>{if(validDate(d))dates.push(d);};add(s.scenarios[sid]?.startDate);
- for(const st of stops){add(st.startDate);if(validDate(st.startDate)&&st.nights!=null&&Number(st.nights)>=0)add(C.datePlus(st.startDate,Number(st.nights)));}
- for(const day of values(s.days).filter(d=>live(d)&&d.scenarioId===sid))add(day.date);
- for(const g of C.groups(s,sid)){const o=s.options[g.selectedId];if(live(o)&&o.scenarioId===sid){add(o.fields?.startDate);add(o.fields?.endDate);}}
+ const {dates,stops}=itineraryDateReview(s,sid);
  dates.sort();return {start:dates[0]||null,end:dates[dates.length-1]||null,travelers:values(s.travelers).filter(live).length,stops:stops.length,alternative:s.scenarios[sid]?.name||''};
 }
 function comparisonFacts(o){
@@ -91,5 +134,5 @@ function stopItinerary(s,sid,stopId){
  return {days,stays,unscheduled};
 }
 function routeStops(s,sid){return C.stops(s,sid).map(st=>({id:st.id,name:st.name||st.location||'Unnamed stop',location:st.location||st.name||'',start:validDate(st.startDate)?st.startDate:null,end:validDate(st.startDate)&&st.nights!=null&&st.nights!==''&&Number.isFinite(Number(st.nights))&&Number(st.nights)>=0?C.datePlus(st.startDate,Number(st.nights)):null}));}
-return {routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints};
+return {routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints};
 });

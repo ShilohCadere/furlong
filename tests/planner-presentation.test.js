@@ -6,6 +6,36 @@ test('trip header uses the selected alternative, checkout dates and real travele
  assert.deepEqual(P.tripContext(s,'s'),{start:'2027-09-01',end:'2027-09-04',travelers:1,stops:1,alternative:'Main route'});
  assert.equal(P.tripContext(s,'other').end,'2028-02-09');assert.deepEqual(s,before);
 });
+test('an outlying selected train date prompts a review without stretching the summary',()=>{
+ const s=fixture();
+ s.options.o.type='transport';
+ s.options.o.fields={startDate:'2027-09-02',endDate:'0007-09-02'};
+ const before=structuredClone(s);
+ const [warning]=P.itineraryDateReview(s,'s').warnings;
+ assert.equal(warning.option.id,'o');
+ assert.match(warning.messages[0],/End date \(0007-09-02\)/);
+ assert.equal(P.tripContext(s,'s').start,'2027-09-01');
+ assert.equal(P.tripContext(s,'s').end,'2027-09-04');
+ assert.equal(P.itineraryDayDate(s,s.days.d),'2027-09-02');
+ assert.equal(P.itineraryDateReview(s,'other').warnings.length,0);
+ assert.deepEqual(s,before);
+ s.options.o.fields.endDate='2027-09-02';
+ assert.equal(P.itineraryDateReview(s,'s').warnings.length,0);
+});
+test('itinerary date review allows nearby travel and identifies the affected part',()=>{
+ const s=fixture();
+ s.options.o.type='flight';
+ s.options.o.fields={startDate:'2027-08-31',endDate:'2027-09-01'};
+ s.options.o.parts=[
+  {id:'flight',type:'flight',fields:{startDate:'2027-09-01',endDate:'2027-08-31'}},
+  {id:'train',type:'transport',fields:{startDate:'2027-09-03',endDate:'2027-09-02'}},
+  {id:'taxi',type:'transport',fields:{startDate:'2027-09-03'}}
+ ];
+ assert.equal(P.tripContext(s,'s').start,'2027-08-31');
+ const warnings=P.itineraryDateReview(s,'s').warnings;
+ assert.deepEqual(warnings.map(warning=>warning.part?.id),['train']);
+ assert.match(warnings[0].messages[0],/comes before start date/);
+});
 test('comparison facts preserve unknowns and do not infer zero-price, nonstop, rooms or travel times',()=>{
  const unknown=P.comparisonFacts({type:'flight',fields:{origin:'DUB',destination:'EDI'}});
  assert.equal(unknown.find(x=>x.label==='Duration').value,'Not recorded');assert.equal(unknown.find(x=>x.label==='Connections').value,'Not recorded');

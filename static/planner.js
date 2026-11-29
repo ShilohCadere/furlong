@@ -89,6 +89,19 @@ function tripHeaderHTML(){
  const dates=context.start?format(context.start)+(context.end!==context.start?' – '+format(context.end):''):'Dates not set';
  return `<ul class="trip-context" aria-label="Trip summary"><li>${text(dates)}</li><li>${context.travelers?context.travelers+' '+(context.travelers===1?'traveler':'travelers'):'No travelers added'}</li><li>${text(context.alternative)}</li></ul>`;
 }
+function itineraryDateWarningsHTML(){
+ const {warnings}=P.itineraryDateReview(S,sid);
+ if(!warnings.length) return '';
+ return `<section class="rail-card" aria-labelledby="itinerary-date-warnings">
+  <h3 id="itinerary-date-warnings">Check itinerary dates</h3>
+  <div class="notice-list">${warnings.map(({group,option,part,messages})=>`<article class="notice">
+   <button type="button" data-action="${part?'part':'option'}" data-id="${attr(option.id)}" ${part?`data-part="${attr(part.id)}"`:''}>
+    <strong>${text([group.name,title(option),part?.name].filter(Boolean).join(' · '))} ↗</strong>
+    ${messages.map(message=>`<p>${text(message)}</p>`).join('')}
+   </button>
+  </article>`).join('')}</div>
+ </section>`;
+}
 function statusesHTML(option,group){return P.optionStatuses(S,option,group,fx()).map(status=>`<span class="badge ${['Booked','Paid','Confirmed','Booked / confirmed'].includes(status)?'booked':status==='Selected'?'selected':''}">${text(status)}</span>`).join('');}
 function comparisonFactsHTML(option){return `<dl class="comparison-facts">${P.comparisonFacts(option).map(f=>`<div><dt>${text(f.label)}</dt><dd>${text(f.value)}</dd></div>`).join('')}</dl>`;}
 function quoteCheckedHTML(q){
@@ -206,6 +219,7 @@ function planHTML(){
  if(!stops.length)body=empty('Start planning','Add your first stop to build the itinerary.',optButton('+ Add a stop','add-stop','','primary'))+body;
  return `<section class="plan-workspace ${planMapOpen?'plan-map-open':''}" aria-labelledby="plan-title">
   <div class="plan-heading"><h2 id="plan-title">Itinerary</h2>${stops.length?optButton('Collapse cities','collapse-cities','','small quiet'):''}<div class="segmented plan-layout-switch" role="group" aria-label="Itinerary layout"><button type="button" data-action="plan-layout" data-layout="list" aria-pressed="${!planMapOpen}" class="${!planMapOpen?'active':''}">List</button><button type="button" data-action="plan-layout" data-layout="map" aria-pressed="${planMapOpen}" class="${planMapOpen?'active':''}"><span class="desktop-map-label">List + map</span><span class="mobile-map-label">Map</span></button></div>${stops.length?optButton('+ Add to plan','plan-activity','','small primary'):''}</div>
+  ${itineraryDateWarningsHTML()}
   <div class="workspace-grid">
    <div class="workspace-body">
     <div class="plan-timeline">${body}</div>
