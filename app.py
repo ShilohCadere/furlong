@@ -329,7 +329,13 @@ def account_message(email, token, purpose):
     path="verify-email" if purpose=="verify" else "reset-password"
     subject="Verify your Furlong email" if purpose=="verify" else "Reset your Furlong password"
     body=("To verify your email, open: " if purpose=="verify" else "To reset your password, open: ")
-    send_account_email(email,subject,body+base+"/"+path+"/"+token+"\\nThis link expires automatically.")
+    send_account_email(email,subject,body+base+"/"+path+"/"+token+"\n\nThis link expires automatically.")
+
+
+def log_account_email_failure(operation, error):
+    # Do not log exception text, request/response data, credentials, or tokens.
+    app.logger.warning("Account email failed: operation=%s category=%s provider_status=%s",
+                       operation, error.category, error.status if error.status is not None else "-")
 
 
 @app.route("/verify-email/<token>")
@@ -359,8 +365,9 @@ def resend_verification():
                     token=issue_account_token(db,user["id"],"verify")
         if token:
             try:account_message(user["email"],token,"verify")
-            except EmailDeliveryError:app.logger.warning("Verification email delivery failed")
-    return render_template("account_recovery.html",mode="sent",error=None)
+            except EmailDeliveryError as error:
+                log_account_email_failure("resend_verification", error)
+    return render_template("account_recovery.html",mode="verification_requested",error=None)
 
 
 @app.route("/forgot-password",methods=["GET","POST"])
@@ -377,8 +384,8 @@ def forgot_password():
                 token=issue_account_token(db,user["id"],"reset")
     if user and token:
         try:account_message(user["email"],token,"reset")
-        except EmailDeliveryError:
-            app.logger.warning("Password reset email delivery failed")
+        except EmailDeliveryError as error:
+            log_account_email_failure("password_reset", error)
     return render_template("account_recovery.html",mode="sent",error=None)
 
 
@@ -433,9 +440,9 @@ def register():
             db.execute("UPDATE trips SET user_id=? WHERE user_id IS NULL",(uid,))
     if email_configured():
         try:account_message(email,token,"verify")
-        except EmailDeliveryError:
-            app.logger.warning("Registration verification email delivery failed")
-            return render_template("auth.html",mode="login",error="Account created, but the verification email could not be sent. Contact support."),503
+        except EmailDeliveryError as error:
+            log_account_email_failure("registration_verification", error)
+            return render_template("account_recovery.html", mode="verification_failed", error=None),503
         return render_template("account_recovery.html",mode="registered",error=None)
     session.clear()
     session.update(user_id=uid,username=username)

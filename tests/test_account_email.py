@@ -1,0 +1,106 @@
+"""Verify production signup recovery with a synthetic account and mocked Resend."""
+from io import BytesIO
+import json
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
+import pytest
+
+import account_email
+import app as furlong
+
+
+@pytest.fixture
+def email_settings(monkeypatch):
+    monkeypatch.setenv("RESEND_API_KEY", "example-api-key-not-real")
+    monkeypatch.setenv("FURLONG_EMAIL_FROM", "Furlong <no-reply@example.test>")
+    monkeypatch.setenv("FURLONG_BASE_URL", "https://furlong.example.test")
+
+
+@pytest.mark.parametrize(
+    ("cause", "category"),
+    [(TimeoutError("private details"), "provider_timeout"),
+     (URLError(TimeoutError("private details")), "provider_timeout"),
+     (URLError("private details"), "provider_connection_error")],
+)
+def test_transport_errors_report_only_a_safe_category(email_settings, monkeypatch, cause, category):
+    def fail(*args, **kwargs):
+        raise cause
+
+    monkeypatch.setattr(account_email, "urlopen", fail)
+    with pytest.raises(account_email.EmailDeliveryError) as caught:
+        account_email.send_account_email("private@example.test", "Verify", "private link")
+    assert caught.value.category == category
+    assert caught.value.status is None
+    assert "private" not in str(caught.value)
+
+
+def test_invalid_public_url_never_calls_provider(email_settings, monkeypatch):
+    monkeypatch.setenv("FURLONG_BASE_URL", "http://furlong.example.test")
+    monkeypatch.setattr(account_email, "urlopen", lambda *args, **kwargs: pytest.fail("Provider was called"))
+    with pytest.raises(account_email.EmailDeliveryError, match="invalid_base_url"):
+        account_email.send_account_email("private@example.test", "Verify", "private link")
+
+
+def test_signup_failure_then_retry_verification_and_login(email_settings, monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(furlong, "DATABASE", tmp_path / "test.db")
+    monkeypatch.setitem(furlong.app.config, "TESTING", False)  # Include real CSRF enforcement.
+    furlong.init_db()
+    client = furlong.app.test_client()
+    payloads = []
+    smtp_error_body = b'private@example.test example-api-key-not-real private-verification-token'
+
+    class Accepted:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return None
+
+    def send(request, timeout):
+        assert request.full_url == "https://api.resend.com/emails"
+        assert timeout == 10
+        payloads.append(json.loads(request.data))
+        if len(payloads) <= 2:
+            raise HTTPError(request.full_url, 403, "Private details", None, BytesIO(smtp_error_body))
+        return Accepted()
+
+    monkeypatch.setattr(account_email, "urlopen", send)
+
+    def submit(path, **fields):
+        form = BeautifulSoup(client.get(path).data, "html.parser")
+        fields["_csrf_token"] = form.select_one('input[name="_csrf_token"]')["value"]
+        return client.post(path, data=fields)
+
+    email = "private@example.test"
+    password = "test-password-only"
+    signup = submit("/register", username="test_traveler", email=email, password=password)
+    assert signup.status_code == 503
+    assert BeautifulSoup(signup.data, "html.parser").select_one('a[href="/resend-verification"]')
+    assert "operation=registration_verification category=provider_http_error provider_status=403" in caplog.text
+    assert submit("/login", username="test_traveler", password=password).status_code == 403
+
+    with furlong.get_db_connection() as db:
+        assert db.execute("SELECT count(*) FROM users WHERE email=? AND email_verified=0", (email,)).fetchone()[0] == 1
+        db.execute("UPDATE account_tokens SET created_at=0")
+    retry = submit("/resend-verification", email=email)
+    assert retry.status_code == 200
+    assert b"password-reset" not in retry.data
+    assert "operation=resend_verification category=provider_http_error provider_status=403" in caplog.text
+    with furlong.get_db_connection() as db:
+        db.execute("UPDATE account_tokens SET created_at=0")
+    assert submit("/resend-verification", email=email).status_code == 200
+
+    text = payloads[-1]["text"]
+    assert payloads[-1]["to"] == [email]
+    verification_url = text.splitlines()[0].removeprefix("To verify your email, open: ")
+    assert text.splitlines()[2] == "This link expires automatically."
+    assert urlsplit(verification_url).netloc == "furlong.example.test"
+    assert client.get(urlsplit(verification_url).path).status_code == 302
+    assert submit("/login", username="test_traveler", password=password).status_code == 302
+    assert b"Your trips" in client.get("/").data
+    assert all(value not in caplog.text for value in
+               (email, "example-api-key-not-real", "private-verification-token", verification_url))

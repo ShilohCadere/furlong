@@ -18,6 +18,12 @@
 <form method="post" class="auth-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
 <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
 <button class="primary-btn">Resend verification</button></form>
+{% elif mode=='verification_failed' %}
+<h1>Your account was created</h1><p class="page-subtitle" role="alert">We couldn't send the verification email. You don't need to sign up again.</p>
+<p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Resend verification email</a></p>
+{% elif mode=='verification_requested' %}
+<h1>Check your inbox</h1><p class="page-subtitle">If the address belongs to an unverified account, we'll try to send a verification link.</p>
+<p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Request another verification email</a></p>
 {% elif mode=='registered' %}
 <h1>Check your inbox</h1><p class="page-subtitle">We've sent a verification link. Open it before signing in.</p><p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Resend verification email</a></p>
 {% else %}

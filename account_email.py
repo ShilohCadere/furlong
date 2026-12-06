@@ -6,7 +6,12 @@ from urllib.error import HTTPError, URLError
 
 
 class EmailDeliveryError(RuntimeError):
-    pass
+    """A safe error category and optional upstream HTTP status."""
+
+    def __init__(self, category, status=None):
+        super().__init__(category)
+        self.category = category
+        self.status = status
 
 
 def configured():
@@ -17,10 +22,10 @@ def configured():
 def send_account_email(to, subject, body):
     """Send through Resend; fail closed if configuration or delivery fails."""
     if not configured():
-        raise EmailDeliveryError("Email delivery is not configured")
+        raise EmailDeliveryError("missing_config")
     base = os.environ["FURLONG_BASE_URL"].rstrip("/")
     if not base.startswith("https://"):
-        raise EmailDeliveryError("FURLONG_BASE_URL must use HTTPS")
+        raise EmailDeliveryError("invalid_base_url")
     payload = json.dumps({
         "from": os.environ["FURLONG_EMAIL_FROM"],
         "to": [to],
@@ -33,6 +38,13 @@ def send_account_email(to, subject, body):
     try:
         with urlopen(request, timeout=10) as response:
             if response.status not in (200, 201, 202):
-                raise EmailDeliveryError("Email service rejected the message")
-    except (HTTPError, URLError, TimeoutError) as exc:
-        raise EmailDeliveryError("Email delivery failed") from exc
+                raise EmailDeliveryError("provider_http_error", response.status)
+    except HTTPError as exc:
+        status = exc.code
+        exc.close()
+        raise EmailDeliveryError("provider_http_error", status) from None
+    except TimeoutError:
+        raise EmailDeliveryError("provider_timeout") from None
+    except URLError as exc:
+        category = "provider_timeout" if isinstance(exc.reason, TimeoutError) else "provider_connection_error"
+        raise EmailDeliveryError(category) from None
