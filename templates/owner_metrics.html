@@ -13,5 +13,14 @@
 </dl>
 <p class="page-subtitle">Owner activity is excluded. “Active” means a distinct account opened a page while signed in. These figures are not public page views or unique visitors.</p>
 {% if start %}<p class="page-subtitle">Active-account tracking began {{ start }} UTC. Earlier activity is not included.</p>{% endif %}
+<details>
+<summary>Current accounts ({{ accounts|length }})</summary>
+<p class="page-subtitle">Includes this account and any signups that haven't verified an email.</p>
+<ul>
+{% for account in accounts %}
+<li><strong>{{ account.username }}</strong>{% if account.is_current %} (you){% endif %} · {{ account.email_status }}</li>
+{% endfor %}
+</ul>
+</details>
 <a href="{{ url_for('home') }}">Back to My Trips</a>
 </div></main></body></html>

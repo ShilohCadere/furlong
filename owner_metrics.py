@@ -199,7 +199,12 @@ def install_metrics(app, db_connect):
                 ((today-timedelta(days=6)).isoformat(), (today-timedelta(days=29)).isoformat(), uid)
             ).fetchone()
             trips = db.execute("SELECT count(*) FROM trips WHERE user_id<>?", (uid,)).fetchone()[0]
+            accounts = db.execute("""SELECT username, id=? AS is_current,
+                CASE WHEN email IS NULL OR trim(email)='' THEN 'No email on file'
+                     WHEN email_verified=1 THEN 'Email verified'
+                     ELSE 'Email not verified' END AS email_status
+                FROM users ORDER BY is_current DESC, username COLLATE NOCASE""", (uid,)).fetchall()
         response = make_response(render_template("owner_metrics.html", verified=verified, active=active,
-            trips=trips, today=today.isoformat(), start=started["started_on"] if started else None))
+            trips=trips, accounts=accounts, today=today.isoformat(), start=started["started_on"] if started else None))
         response.headers["Cache-Control"] = "private, no-store"
         return response

@@ -126,3 +126,24 @@ def test_legacy_owner_requires_the_configured_email_code(monkeypatch, tmp_path):
         assert db.execute("SELECT count(*) FROM metrics_owner_codes").fetchone()[0] == 0
     monkeypatch.setenv("FURLONG_OWNER_EMAIL", "new@example.test")
     assert b"Verified signups" not in client.get("/owner/metrics").data
+
+
+
+def test_current_accounts_list_is_owner_only_and_redacts_account_details(monkeypatch, tmp_path):
+    client = set_up_usage(monkeypatch, tmp_path)
+    with furlong.get_db_connection() as db:
+        db.execute("UPDATE users SET password_hash='private-password-hash' WHERE username='traveler'")
+        db.execute("INSERT INTO users (username,password_hash,email,email_verified) VALUES ('legacy','test',NULL,1)")
+    set_session(client, 2, "traveler")
+    assert b"Current accounts" not in client.get("/owner/metrics").data
+    set_session(client, 1, "owner")
+    page = client.get("/owner/metrics")
+    assert b"Current accounts (5)" in page.data
+    assert b"<strong>owner</strong> (you)" in page.data
+    assert b"<strong>legacy</strong>" in page.data and b"No email on file" in page.data
+    assert b"<strong>unverified</strong>" in page.data and b"Email not verified" in page.data
+    assert b"private-password-hash" not in page.data and b"example.test" not in page.data
+    assert page.headers["Cache-Control"] == "private, no-store"
+    with furlong.get_db_connection() as db:
+        db.execute("UPDATE users SET email=NULL WHERE username='owner'")
+    assert b"Current accounts" not in client.get("/owner/metrics").data
