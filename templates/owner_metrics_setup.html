@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify access · Furlong</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">{% include "_brand_head.html" %}</head>
+<body><main class="auth-shell"><div class="auth-card">
+<a class="brand" href="{{ url_for('home') }}">{% include "_brand_mark.html" %}<span class="brand-wordmark">furlong<span>.</span></span></a>
+<h1>Verify access to usage metrics</h1>
+<p class="page-subtitle">Confirm the configured owner email once to open the private dashboard. This won't change your sign-in or trips.</p>
+{% if message %}<p role="status">{{ message }}</p>{% endif %}
+<form method="post" action="{{ url_for('verify_metrics_owner') }}">
+<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+<button class="button primary" type="submit" name="action" value="send">Email me a code</button>
+</form>
+<form method="post" action="{{ url_for('verify_metrics_owner') }}">
+<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+<label for="metrics-code">Verification code</label>
+<input id="metrics-code" name="code" type="text" autocapitalize="none" spellcheck="false" autocomplete="one-time-code" required maxlength="100">
+<button class="button primary" type="submit" name="action" value="verify">Verify code</button>
+</form>
+<a href="{{ url_for('home') }}">Back to My Trips</a>
+</div></main></body></html>

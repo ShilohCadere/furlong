@@ -83,4 +83,46 @@ def test_owner_setup_diagnostic_keeps_account_identifiers_private(monkeypatch, t
     assert "Usage metrics owner setup: owner account has no email" in caplog.text
     assert "example.test" not in caplog.text
     set_session(client, 1, "owner")
-    assert client.get("/owner/metrics").status_code == 404
+    assert b"Verify access to usage metrics" in client.get("/owner/metrics").data
+
+
+def test_legacy_owner_requires_the_configured_email_code(monkeypatch, tmp_path):
+    client = set_up_usage(monkeypatch, tmp_path)
+    with furlong.get_db_connection() as db:
+        db.execute("UPDATE users SET email=NULL WHERE id=1")
+    messages = []
+    monkeypatch.setattr(metrics, "send_account_email", lambda *message: messages.append(message))
+    def post(action, code=None):
+        with client.session_transaction() as state:
+            state["_csrf_token"] = "local-test-csrf"
+        return client.post("/owner/metrics/verify", data={
+            "action": action, "code": code or "", "_csrf_token": "local-test-csrf",
+        })
+    set_session(client, 2, "owner")
+    assert post("send").status_code == 404
+    set_session(client, 1, "owner")
+    page = client.get("/owner/metrics")
+    assert b"Verify access to usage metrics" in page.data
+    assert b"Verified signups" not in page.data
+    assert b"private-owner@example.test" not in page.data
+    assert page.headers["Cache-Control"] == "private, no-store"
+    assert not messages
+    assert client.post("/owner/metrics/verify", data={"action": "send"}).status_code == 400
+    assert post("send").status_code == 200
+    assert post("send").status_code == 429
+    assert len(messages) == 1
+    recipient, _, body = messages[0]
+    code = body.split("\n\n")[1]
+    assert recipient == "private-owner@example.test"
+    assert post("verify", "x"*43).status_code == 400
+    set_session(client, 2, "traveler")
+    assert post("verify", code).status_code == 404
+    set_session(client, 1, "owner")
+    assert post("verify", code).status_code == 303
+    assert b"Verified signups" in client.get("/owner/metrics").data
+    assert post("verify", code).status_code == 404
+    with furlong.get_db_connection() as db:
+        assert db.execute("SELECT email FROM users WHERE id=1").fetchone()[0] is None
+        assert db.execute("SELECT count(*) FROM metrics_owner_codes").fetchone()[0] == 0
+    monkeypatch.setenv("FURLONG_OWNER_EMAIL", "new@example.test")
+    assert b"Verified signups" not in client.get("/owner/metrics").data
