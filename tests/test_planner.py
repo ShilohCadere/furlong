@@ -52,7 +52,7 @@ class PlannerTests(unittest.TestCase):
                 self.assertEqual(self.client.post('/login',data={
                     'username':'newtraveler','password':'secure-test-password'
                 }).status_code,403)
-                self.assertEqual(self.client.get('/verify-email/'+token).status_code,302)
+                self.assertEqual(self.client.post('/verify-email/'+token).status_code,303)
                 self.assertEqual(self.client.get('/verify-email/'+token).status_code,400)
                 self.assertEqual(self.client.post('/login',data={
                     'username':'newtraveler','password':'secure-test-password'

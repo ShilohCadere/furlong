@@ -88,7 +88,28 @@ def test_signup_failure_then_retry_verification_and_login(email_settings, monkey
     verification_url = text.splitlines()[0].removeprefix("To verify your email, open: ")
     assert text.splitlines()[2] == "This link expires automatically."
     assert urlsplit(verification_url).netloc == "furlong.example.test"
-    assert client.get(urlsplit(verification_url).path).status_code == 302
+    verify_path = urlsplit(verification_url).path
+    preview = furlong.app.test_client()
+    assert preview.head(verify_path).status_code == 200
+    preview_page = preview.get(verify_path)
+    assert preview_page.status_code == 200
+    assert preview_page.headers["Cache-Control"] == "no-store"
+    assert preview_page.headers["Referrer-Policy"] == "no-referrer"
+    assert preview.post(verify_path).status_code == 400
+    with furlong.get_db_connection() as db:
+        assert db.execute("SELECT count(*) FROM users WHERE email=? AND email_verified=0", (email,)).fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM account_tokens WHERE purpose='verify'").fetchone()[0] == 1
+    assert submit("/login", username="test_traveler", password=password).status_code == 403
+
+    confirmation = client.get(verify_path)
+    assert confirmation.status_code == 200 and b"Verify email" in confirmation.data
+    confirmed = submit(verify_path)
+    assert confirmed.status_code == 303 and confirmed.location == "/login?verified=1"
+    replay = client.get(verify_path)
+    assert replay.status_code == 400
+    assert b'href="/resend-verification"' in replay.data
+    with furlong.get_db_connection() as db:
+        assert db.execute("SELECT count(*) FROM account_tokens WHERE purpose='verify'").fetchone()[0] == 0
     assert submit("/login", username="test_traveler", password=password).status_code == 302
     assert b"Your trips" in client.get("/").data
     assert all(value not in caplog.text for value in

@@ -338,16 +338,29 @@ def log_account_email_failure(operation, error):
                        operation, error.category, error.status if error.status is not None else "-")
 
 
-@app.route("/verify-email/<token>")
+@app.route("/verify-email/<token>", methods=["GET", "POST"])
 def verify_email(token):
-    digest=hashlib.sha256(token.encode()).hexdigest()
+    digest = hashlib.sha256(token.encode()).hexdigest()
     with get_db_connection() as db:
-        row=db.execute("SELECT user_id FROM account_tokens WHERE token_hash=? AND purpose='verify' AND expires_at>?",
-                       (digest,int(time.time()))).fetchone()
-        if not row:abort(400,"Verification link expired or invalid")
-        db.execute("UPDATE users SET email_verified=1 WHERE id=?",(row["user_id"],))
-        db.execute("DELETE FROM account_tokens WHERE user_id=? AND purpose='verify'",(row["user_id"],))
-    return redirect(url_for("login",verified="1"))
+        row = db.execute(
+            "SELECT user_id FROM account_tokens WHERE token_hash=? AND purpose='verify' AND expires_at>?",
+            (digest, int(time.time())),
+        ).fetchone()
+        if not row:
+            return render_template("account_recovery.html", mode="invalid_verification"), 400
+        # Previews and mail scanners can fetch the page; only the form POST redeems the token.
+        if request.method == "HEAD":
+            return "", 200
+        if request.method == "GET":
+            return render_template("account_recovery.html", mode="confirm_verification")
+        consumed = db.execute(
+            "DELETE FROM account_tokens WHERE token_hash=? AND purpose='verify' AND expires_at>?",
+            (digest, int(time.time())),
+        )
+        if consumed.rowcount != 1:
+            return render_template("account_recovery.html", mode="invalid_verification"), 400
+        db.execute("UPDATE users SET email_verified=1 WHERE id=?", (row["user_id"],))
+    return redirect(url_for("login", verified="1"), code=303)
 
 
 @app.route("/resend-verification",methods=["GET","POST"])

@@ -18,6 +18,15 @@
 <form method="post" class="auth-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
 <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
 <button class="primary-btn">Resend verification</button></form>
+{% elif mode=='confirm_verification' %}
+<h1>Verify your email</h1><p class="page-subtitle">Confirm this email address to finish setting up your Furlong account.</p>
+<form method="post" class="auth-form">
+<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+<button class="primary-btn" type="submit">Verify email</button>
+</form>
+{% elif mode=='invalid_verification' %}
+<h1>Verification link expired or already used</h1><p class="page-subtitle">If you've already verified your email, you can sign in. Otherwise, request a new link.</p>
+<p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Request a new verification link</a></p>
 {% elif mode=='verification_failed' %}
 <h1>Your account was created</h1><p class="page-subtitle" role="alert">We couldn't send the verification email. You don't need to sign up again.</p>
 <p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Resend verification email</a></p>
@@ -25,7 +34,7 @@
 <h1>Check your inbox</h1><p class="page-subtitle">If the address belongs to an unverified account, we'll try to send a verification link.</p>
 <p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Request another verification email</a></p>
 {% elif mode=='registered' %}
-<h1>Check your inbox</h1><p class="page-subtitle">We've sent a verification link. Open it before signing in.</p><p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Resend verification email</a></p>
+<h1>Check your inbox</h1><p class="page-subtitle">We've sent a verification link. Open it and select Verify email before signing in.</p><p class="page-subtitle"><a href="{{ url_for('resend_verification') }}">Resend verification email</a></p>
 {% else %}
 <h1>Check your inbox</h1><p class="page-subtitle">If the address belongs to an account, a password-reset link will arrive shortly.</p>
 {% endif %}
