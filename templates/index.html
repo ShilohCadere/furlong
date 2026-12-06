@@ -27,6 +27,9 @@
 
                     My Trips
                 </a>
+                {% if owner_metrics_enabled %}
+                <a href="{{ url_for('owner_metrics') }}" class="nav-link">Usage metrics</a>
+                {% endif %}
             </nav>
 
             <div class="sidebar-footer">

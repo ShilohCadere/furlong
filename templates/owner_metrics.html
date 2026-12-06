@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Usage metrics · Furlong</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">{% include "_brand_head.html" %}</head>
+<body><main class="auth-shell"><div class="auth-card">
+<a class="brand" href="{{ url_for('home') }}">{% include "_brand_mark.html" %}<span class="brand-wordmark">furlong<span>.</span></span></a>
+<h1>Usage metrics</h1>
+<p class="page-subtitle">As of {{ today }} UTC · Private to the site owner</p>
+<dl>
+<dt>Verified signups</dt><dd>{{ verified }}</dd>
+<dt>Active accounts · last 7 days</dt><dd>{{ active.weekly }}</dd>
+<dt>Active accounts · last 30 days</dt><dd>{{ active.monthly }}</dd>
+<dt>Trips currently saved</dt><dd>{{ trips }}</dd>
+</dl>
+<p class="page-subtitle">Owner activity is excluded. “Active” means a distinct account opened a page while signed in. These figures are not public page views or unique visitors.</p>
+{% if start %}<p class="page-subtitle">Active-account tracking began {{ start }} UTC. Earlier activity is not included.</p>{% endif %}
+<a href="{{ url_for('home') }}">Back to My Trips</a>
+</div></main></body></html>

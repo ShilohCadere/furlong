@@ -20,6 +20,7 @@ from flask import (
 )
 
 from city_colors import city_color, route_colors
+from owner_metrics import init_metrics, install_metrics
 
 app = Flask(__name__)
 app.jinja_env.globals.update(city_color=city_color, route_colors=route_colors)
@@ -85,6 +86,7 @@ def init_db():
             created_at INTEGER NOT NULL
         )""")
         connection.execute("CREATE INDEX IF NOT EXISTS account_tokens_user ON account_tokens(user_id,purpose)")
+        init_metrics(connection)
         trip_columns={row["name"] for row in connection.execute("PRAGMA table_info(trips)")}
         if "user_id" not in trip_columns:
             connection.execute("ALTER TABLE trips ADD COLUMN user_id INTEGER REFERENCES users(id)")
@@ -1612,6 +1614,7 @@ init_db()
 
 from planner import install as install_planner
 install_planner(app,get_db_connection,get_trip,DATA_DIR)
+install_metrics(app, lambda: get_db_connection())
 
 if __name__ == "__main__":
     app.run(debug=True)

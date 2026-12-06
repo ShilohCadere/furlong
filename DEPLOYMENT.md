@@ -19,3 +19,15 @@ Run `python scripts/backup_database.py /path/to/offsite-backups` on a schedule. 
 3. Verify registration, login, logout, CSRF rejection, cross-account access, and backup/restore.
 4. Confirm backup scheduling, retention, and offsite storage with the chosen host.
 5. Perform an actual fresh-deployment smoke test before inviting beta testers.
+
+### Private usage metrics
+
+Set `FURLONG_OWNER_USERNAME` and `FURLONG_OWNER_EMAIL` to the already verified
+owner account (both must match). The dashboard is linked from **My Trips** for
+that account only. When either variable is absent the dashboard and activity
+collection are disabled.
+
+Only the latest UTC date each account opened a signed-in page is recorded.
+No IP addresses, public-visitor cookies, URL histories, trip contents, or
+analytics vendors are involved. Counts exclude the owner. Active-account
+metrics begin on enablement rather than being inferred from server logs.
