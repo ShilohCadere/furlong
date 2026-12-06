@@ -1,0 +1,6 @@
+.support-contact { margin: .5rem 0 0; font-size: .875rem; line-height: 1.5; }
+.support-contact a { color: inherit; text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+.support-contact a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.support-footer { border-top: 1px solid currentColor; margin-top: 1.25rem; padding-top: .65rem; }
+body > .support-footer { padding: .65rem 1.25rem 1.25rem; }
+@media print { .support-contact { display: none; } .support-footer { display: none; } }

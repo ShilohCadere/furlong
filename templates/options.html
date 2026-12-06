@@ -42,4 +42,4 @@
 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="option-remove" type="submit">Remove</button></form></div>
 </article>{% endfor %}</div></section>{% endfor %}
 {% else %}<section class="option-empty illustrated-empty"><picture class="brand-empty-art"><source srcset="{{ url_for('static', filename='brand/bear-exploring.svg', v='1') }}" type="image/svg+xml"><img src="{{ url_for('static', filename='brand/bear-exploring.png', v='1') }}" alt="" width="190" height="160" decoding="async"></picture><h2>No saved ideas yet</h2><p>Add an idea using the form above.</p></section>{% endif %}
-</main></div></body></html>
+<footer class="support-footer">{% include "_support_contact.html" %}</footer></main></div></body></html>
