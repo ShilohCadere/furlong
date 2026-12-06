@@ -1,6 +1,7 @@
 """Privacy-minimal, first-party account activity for Furlong's owner."""
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+import logging
 import os
 import sqlite3
 
@@ -25,8 +26,30 @@ def init_metrics(db):
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         last_active_on TEXT NOT NULL
     )""")
-    if owner_config():
+    config = owner_config()
+    if config:
         db.execute("INSERT OR IGNORE INTO usage_tracking VALUES (1,?)", (utc_day().isoformat(),))
+        status = owner_setup_problem(db, config)
+        if status:
+            logging.getLogger(__name__).warning("Usage metrics owner setup: %s", status)
+
+
+def owner_setup_problem(db, config):
+    """Report a configuration problem without logging account identifiers."""
+    row = db.execute("""SELECT email IS NOT NULL AND trim(email)<>'' AS has_email,
+                               email=? COLLATE NOCASE AS email_matches, email_verified
+                        FROM users WHERE username=? COLLATE NOCASE""",
+                     (config[1], config[0])).fetchone()
+    if row is None:
+        return "owner account not found"
+    has_email, email_matches, verified = row
+    if not has_email:
+        return "owner account has no email"
+    if not email_matches:
+        return "owner email does not match configuration"
+    if not verified:
+        return "owner email is not verified"
+    return None
 
 
 def install_metrics(app, db_connect):

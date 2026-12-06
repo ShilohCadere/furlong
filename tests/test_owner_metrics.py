@@ -67,3 +67,20 @@ def test_owner_access_fails_closed_on_wrong_identity_or_missing_configuration(mo
     assert client.get("/owner/metrics").status_code == 404
     monkeypatch.delenv("FURLONG_OWNER_USERNAME")
     assert client.get("/owner/metrics").status_code == 404
+
+
+
+def test_owner_setup_diagnostic_keeps_account_identifiers_private(monkeypatch, tmp_path, caplog):
+    client = set_up_usage(monkeypatch, tmp_path)
+    with furlong.get_db_connection() as db:
+        assert metrics.owner_setup_problem(db, metrics.owner_config()) is None
+        assert metrics.owner_setup_problem(db, ("missing", "nobody@example.test")) == "owner account not found"
+        assert metrics.owner_setup_problem(db, ("owner", "wrong@example.test")) == "owner email does not match configuration"
+        assert metrics.owner_setup_problem(db, ("unverified", "unverified@example.test")) == "owner email is not verified"
+        db.execute("UPDATE users SET email=NULL WHERE username='owner'")
+    caplog.clear()
+    furlong.init_db()
+    assert "Usage metrics owner setup: owner account has no email" in caplog.text
+    assert "example.test" not in caplog.text
+    set_session(client, 1, "owner")
+    assert client.get("/owner/metrics").status_code == 404
