@@ -1600,6 +1600,9 @@ init_db()
 from planner import install as install_planner
 install_planner(app,get_db_connection,get_trip,DATA_DIR)
 
+from resend_sdk_simulator_once import start_once as start_resend_sdk_simulator
+start_resend_sdk_simulator(app.logger)
+
 if __name__ == "__main__":
     app.run(debug=True)
 

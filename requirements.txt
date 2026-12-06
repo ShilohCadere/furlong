@@ -2,3 +2,5 @@ Flask>=3.0,<4
 Werkzeug>=3.0,<4
 beautifulsoup4>=4.12,<5
 gunicorn>=22,<24
+
+resend==2.56.3

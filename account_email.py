@@ -1,8 +1,14 @@
 """Transactional account email delivery. No credentials or tokens are logged."""
-import json
 import os
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
+
+import resend
+from requests.exceptions import Timeout
+from resend.exceptions import ResendError
+
+
+# This process uses a single provider key, loaded by the SDK from RESEND_API_KEY.
+# Keep a bounded wait on the signup and resend paths.
+resend.default_http_client = resend.RequestsClient(timeout=10)
 
 
 class EmailDeliveryError(RuntimeError):
@@ -20,31 +26,29 @@ def configured():
 
 
 def send_account_email(to, subject, body):
-    """Send through Resend; fail closed if configuration or delivery fails."""
-    if not configured():
+    """Send through the official Resend SDK; fail closed on errors."""
+    if not configured() or not resend.api_key:
         raise EmailDeliveryError("missing_config")
     base = os.environ["FURLONG_BASE_URL"].rstrip("/")
     if not base.startswith("https://"):
         raise EmailDeliveryError("invalid_base_url")
-    payload = json.dumps({
-        "from": os.environ["FURLONG_EMAIL_FROM"],
-        "to": [to],
-        "subject": subject,
-        "text": body,
-    }).encode("utf-8")
-    request = Request("https://api.resend.com/emails", data=payload, method="POST",
-                      headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
-                               "Content-Type": "application/json"})
     try:
-        with urlopen(request, timeout=10) as response:
-            if response.status not in (200, 201, 202):
-                raise EmailDeliveryError("provider_http_error", response.status)
-    except HTTPError as exc:
-        status = exc.code
-        exc.close()
+        response = resend.Emails.send({
+            "from": os.environ["FURLONG_EMAIL_FROM"],
+            "to": [to],
+            "subject": subject,
+            "text": body,
+        })
+    except ResendError as exc:
+        if exc.error_type == "HttpClientError":
+            underlying = exc.__context__
+            if isinstance(getattr(underlying, "__cause__", None), Timeout):
+                raise EmailDeliveryError("provider_timeout") from None
+            raise EmailDeliveryError("provider_connection_error") from None
+        code = str(exc.code)
+        status = int(code) if len(code) == 3 and code.isascii() and code.isdigit() else None
         raise EmailDeliveryError("provider_http_error", status) from None
-    except TimeoutError:
+    except (Timeout, TimeoutError):
         raise EmailDeliveryError("provider_timeout") from None
-    except URLError as exc:
-        category = "provider_timeout" if isinstance(exc.reason, TimeoutError) else "provider_connection_error"
-        raise EmailDeliveryError(category) from None
+    if not isinstance(response, dict) or not response.get("id"):
+        raise EmailDeliveryError("provider_unexpected_response")

@@ -1,11 +1,10 @@
 """Verify production signup recovery with a synthetic account and mocked Resend."""
-from io import BytesIO
-import json
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 import pytest
+from requests.exceptions import ConnectionError, Timeout
+from resend.exceptions import ResendError
 
 import account_email
 import app as furlong
@@ -14,21 +13,21 @@ import app as furlong
 @pytest.fixture
 def email_settings(monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "example-api-key-not-real")
+    monkeypatch.setattr(account_email.resend, "api_key", "example-api-key-not-real")
     monkeypatch.setenv("FURLONG_EMAIL_FROM", "Furlong <no-reply@example.test>")
     monkeypatch.setenv("FURLONG_BASE_URL", "https://furlong.example.test")
 
 
 @pytest.mark.parametrize(
     ("cause", "category"),
-    [(TimeoutError("private details"), "provider_timeout"),
-     (URLError(TimeoutError("private details")), "provider_timeout"),
-     (URLError("private details"), "provider_connection_error")],
+    [(Timeout("private details"), "provider_timeout"),
+     (ConnectionError("private details"), "provider_connection_error")],
 )
 def test_transport_errors_report_only_a_safe_category(email_settings, monkeypatch, cause, category):
     def fail(*args, **kwargs):
         raise cause
 
-    monkeypatch.setattr(account_email, "urlopen", fail)
+    monkeypatch.setattr("resend.http_client_requests.requests.request", fail)
     with pytest.raises(account_email.EmailDeliveryError) as caught:
         account_email.send_account_email("private@example.test", "Verify", "private link")
     assert caught.value.category == category
@@ -38,7 +37,7 @@ def test_transport_errors_report_only_a_safe_category(email_settings, monkeypatc
 
 def test_invalid_public_url_never_calls_provider(email_settings, monkeypatch):
     monkeypatch.setenv("FURLONG_BASE_URL", "http://furlong.example.test")
-    monkeypatch.setattr(account_email, "urlopen", lambda *args, **kwargs: pytest.fail("Provider was called"))
+    monkeypatch.setattr(account_email.resend.Emails, "send", lambda *args, **kwargs: pytest.fail("Provider was called"))
     with pytest.raises(account_email.EmailDeliveryError, match="invalid_base_url"):
         account_email.send_account_email("private@example.test", "Verify", "private link")
 
@@ -49,26 +48,16 @@ def test_signup_failure_then_retry_verification_and_login(email_settings, monkey
     furlong.init_db()
     client = furlong.app.test_client()
     payloads = []
-    smtp_error_body = b'private@example.test example-api-key-not-real private-verification-token'
-
-    class Accepted:
-        status = 200
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return None
-
-    def send(request, timeout):
-        assert request.full_url == "https://api.resend.com/emails"
-        assert timeout == 10
-        payloads.append(json.loads(request.data))
+    def send(params):
+        payloads.append(params)
         if len(payloads) <= 2:
-            raise HTTPError(request.full_url, 403, "Private details", None, BytesIO(smtp_error_body))
-        return Accepted()
+            raise ResendError(
+                403, "application_error",
+                "private@example.test example-api-key-not-real private-verification-token", "",
+            )
+        return {"id": "mock-resend-message-id"}
 
-    monkeypatch.setattr(account_email, "urlopen", send)
+    monkeypatch.setattr(account_email.resend.Emails, "send", send)
 
     def submit(path, **fields):
         form = BeautifulSoup(client.get(path).data, "html.parser")
@@ -104,3 +93,9 @@ def test_signup_failure_then_retry_verification_and_login(email_settings, monkey
     assert b"Your trips" in client.get("/").data
     assert all(value not in caplog.text for value in
                (email, "example-api-key-not-real", "private-verification-token", verification_url))
+
+
+def test_missing_provider_id_fails_closed(email_settings, monkeypatch):
+    monkeypatch.setattr(account_email.resend.Emails, "send", lambda params: {})
+    with pytest.raises(account_email.EmailDeliveryError, match="provider_unexpected_response"):
+        account_email.send_account_email("private@example.test", "Verify", "private link")
