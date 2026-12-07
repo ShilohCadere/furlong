@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+
 import app as furlong
 
 
@@ -299,23 +301,39 @@ class SavedOptionsTests(unittest.TestCase):
         self.assertEqual(self.client.post(url,data=payload).status_code,400)
 
     def test_europe_import_is_idempotent_and_reconciles_totals(self):
-        first=self.client.post("/trips/import-europe-2027",follow_redirects=True)
-        self.assertEqual(first.status_code,200)
-        second=self.client.post("/trips/import-europe-2027",follow_redirects=True)
-        self.assertEqual(second.status_code,200)
-        with furlong.get_db_connection() as db:
-            trips=db.execute("SELECT id FROM trips WHERE name='Europe 2027'").fetchall()
-            self.assertEqual(len(trips),1)
-            scenarios=db.execute("SELECT * FROM trip_scenarios WHERE trip_id=?",(trips[0]["id"],)).fetchall()
-            self.assertEqual(len(scenarios),2)
-            for plan in scenarios:
-                picked=db.execute("""SELECT o.price FROM scenario_choices sc
-                    JOIN saved_options o ON o.id=sc.option_id WHERE sc.scenario_id=?""",(plan["id"],)).fetchall()
-                total=round(plan["other_costs"]+sum(row["price"] or 0 for row in picked),2)
-                self.assertEqual(total,{"S1":18939,"L1":19817}[plan["name"]])
-                # Edinburgh is now two independently selected stays:
-                # two city nights and one castle night.
-                self.assertEqual(len(picked),9)
+        expected_names = {"S1", "L1", "Backwards 12 OTG", "Backwards 14 OTG"}
+
+        def snapshot():
+            with furlong.get_db_connection() as db:
+                trips = db.execute("SELECT id FROM trips WHERE name='Europe 2027'").fetchall()
+                self.assertEqual(len(trips), 1)
+                trip_id = trips[0]["id"]
+                scenarios = db.execute(
+                    "SELECT * FROM trip_scenarios WHERE trip_id=? ORDER BY id", (trip_id,)
+                ).fetchall()
+                self.assertCountEqual([plan["name"] for plan in scenarios], expected_names)
+                state = {}
+                for plan in scenarios:
+                    picked = db.execute("""SELECT o.id, o.price FROM scenario_choices sc
+                        JOIN saved_options o ON o.id=sc.option_id
+                        WHERE sc.scenario_id=? ORDER BY o.id""", (plan["id"],)).fetchall()
+                    total = round(plan["other_costs"] + sum(row["price"] or 0 for row in picked), 2)
+                    state[plan["name"]] = (tuple(plan), [tuple(row) for row in picked], total)
+                return trip_id, state
+
+        first = self.client.post("/trips/import-europe-2027", follow_redirects=True)
+        self.assertEqual(first.status_code, 200)
+        before = snapshot()
+        second = self.client.post("/trips/import-europe-2027", follow_redirects=True)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(snapshot(), before)
+
+        for name, expected_total in {"S1": 18939, "L1": 19817}.items():
+            with self.subTest(scenario=name):
+                _, picked, total = before[1][name]
+                self.assertEqual(total, expected_total)
+                # Edinburgh city and castle stay selections are counted separately.
+                self.assertEqual(len(picked), 9)
 
     def test_edinburgh_apartment_candidates_both_routes_idempotent(self):
         for _ in range(2):
@@ -360,7 +378,8 @@ class SavedOptionsTests(unittest.TestCase):
         for plan in plans:
             page=self.client.get(f"/trip/{trip}/workspace?scenario={plan['id']}")
             self.assertEqual(page.status_code,200)
-            self.assertIn(b"choices",page.data)
+            markup = BeautifulSoup(page.data, "html.parser")
+            self.assertIsNotNone(markup.select_one("#stays .hotel-comparison-card"))
         with furlong.get_db_connection() as db:
             for plan in plans:
                 for city in ("Dublin","Galway","Edinburgh","Inverness","London"):
@@ -383,9 +402,10 @@ class SavedOptionsTests(unittest.TestCase):
             scenario=db.execute("SELECT id FROM trip_scenarios WHERE trip_id=? AND name='S1'",(trip,)).fetchone()["id"]
         result=self.client.get(f"/trip/{trip}/workspace?scenario={scenario}")
         self.assertEqual(result.status_code,200)
-        self.assertIn(b'Flights & connections',result.data)
-        self.assertIn(b'Excursions & experiences',result.data)
-        self.assertIn(b'Places to stay',result.data)
+        markup = BeautifulSoup(result.data, "html.parser")
+        for section_id in ("flights", "excursions", "stays"):
+            with self.subTest(section=section_id):
+                self.assertIsNotNone(markup.select_one(f"section#{section_id} h2"))
         flight=self.client.post(f"/trip/{trip}/flights/add",data={
             "route":"STL - DUB","name":"Test flight via ORD","origin":"STL","destination":"DUB",
             "layovers":"ORD 90m","carrier":"United","price":"4400","scenario_tag":"S1"
