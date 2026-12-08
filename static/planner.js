@@ -5,7 +5,7 @@ const C=window.FurlongCore,P=window.FurlongPresentation,tid=Number(document.body
 let bundle=null,S,U,sid,view='plan',settingsTab='trip',travelWhole=null,mapDay='',ideaSearch='',ideaType='',ideaCity='',ideaScope='trip',ideaFavorites=false,ideaList=false,taskBoard=false,ideaStatus='',planMapOpen=false,mapFocusKey='',mapOriginKey='',routeStopId='',routeFrame=0,routeJumpId='';
 let compareBaseline='',comparePhone='',compareFull=false;
 let rates={rates:{USD:1},asOf:null},queue=[],undo=[],syncing=false,syncError='',db,saveChain=Promise.resolve(),flushTimer,activeReturn=null,mapInstance=null,editorTimer,offlineReady=false;
-const planDisclosures=new Map(),inlineDrafts=new Map();
+const planDisclosures=new Map();
 function wireQuickPrice(form,prefix){
  const amount=form.elements[prefix+'amount'],basis=form.elements[prefix+'basis'],quantity=form.elements[prefix+'quantity'],units=form.elements[prefix+'units'],currency=form.elements[prefix+'currency'],preview=form.querySelector('[data-quote-total]');
  if(!amount||!basis||!preview)return;
@@ -23,17 +23,6 @@ function wireQuickPrice(form,prefix){
  };
  if(form.refreshQuickPrice){form.removeEventListener('input',form.refreshQuickPrice);form.removeEventListener('change',form.refreshQuickPrice);}
  form.refreshQuickPrice=refresh;form.addEventListener('input',refresh);form.addEventListener('change',refresh);refresh();
-}
-function mountInlineOptions(){
- let index=0;
- for(const host of app.querySelectorAll('[data-inline-option]')){
-  host.dataset.draftKey=sid+':'+view+':'+host.dataset.inlineOption+':'+index++;
-  openAddIdea(host.dataset.inlineOption,null,host);
- }
- for(const host of app.querySelectorAll('[data-inline-activity]')){
-  host.dataset.draftKey=sid+':activity:'+host.dataset.inlineActivity;
-  openActivity(null,host.dataset.inlineActivity,null,host);
- }
 }
 let mapMarkers=new Map(),mapDrawEpoch=0,leafletReady=null;
 const colors=[['#8fc9b0','#124638'],['#99b9e7','#18345b'],['#bea0d9','#43265b'],['#91c6cf','#16424d'],['#ddc28a','#4c391d'],['#c99b7d','#493326']];
@@ -181,13 +170,13 @@ function ideaCardHTML(idea,locationLabel){
    <div class="research-actions">${url?`<a class="button small" href="${attr(url)}" target="_blank" rel="noopener noreferrer">Listing ↗</a>`:''}${optButton('Edit','idea',`data-id="${attr(idea.id)}"`)}${dated?optButton('View day','jump',`data-id="${attr(dated.dayId)}"`,'small idea-main-action'):options.length?optButton('View options','jump',`data-id="${attr(options[0].groupId)}"`,'small idea-main-action'):optButton('Add to itinerary','use-idea',`data-id="${attr(idea.id)}"`,'small idea-main-action')}</div>
   </div></article>`;
 }
-function inlineOptionShell(g){return `<section class="inline-entry" aria-label="Add an option to ${attr(g.name)}"><div class="inline-head"><h4>Add an option</h4>${optButton('Use saved idea','pick-idea',`data-group="${attr(g.id)}"`)}</div><div data-inline-option="${attr(g.id)}"></div></section>`;}
+function optionEntryActions(g){return `<div class="add-row option-entry-actions">${optButton('+ Add option','add-option',`data-group="${attr(g.id)}"`)}${optButton('Use saved idea','pick-idea',`data-group="${attr(g.id)}"`)}</div>`;}
 function legRows(o){return (o?.parts||[]).map(p=>{const f=p.fields||{},places=[f.origin||f.from,f.destination||f.to].filter(Boolean).join(' → ');return `<li><strong>${text(places||p.name||f.mode||'Travel leg')}</strong><span>${[f.startDate?shortDate(f.startDate):'',f.departureTime,f.arrivalTime?'Arrive '+f.arrivalTime:'',f.pickup,f.dropoff].filter(Boolean).map(text).join(' · ')}</span></li>`;}).join('');}
 function groupCard(g,visibleOptions=null,scope='',flat=false){
  const opts=visibleOptions||C.options(S,g.id),suffix=scope?'-'+scope:'',key='group-'+g.id+suffix;
  const heading=`<strong>${text(g.name)}</strong><span>${opts.length} ${opts.length===1?'option':'options'}</span>`;
  const tools=`<div class="group-tools">${optButton(g.type==='flight'?'Route & placement':'Group settings','group',`data-id="${attr(g.id)}"`,'small quiet')}</div>`;
- const body=`<div class="group-content">${tools}${g.notes?`<p class="option-note">${text(g.notes)}</p>`:''}<div class="option-list">${opts.length?opts.map(o=>optionCard(o,g)).join(''):'<p class="muted">No options saved.</p>'}</div>${inlineOptionShell(g)}</div>`;
+ const body=`<div class="group-content">${tools}${g.notes?`<p class="option-note">${text(g.notes)}</p>`:''}<div class="option-list">${opts.length?opts.map(o=>optionCard(o,g)).join(''):'<p class="muted">No options saved.</p>'}</div>${optionEntryActions(g)}</div>`;
  const attrs=`class="decision-group itinerary-group" id="${attr(key)}" data-group-id="${attr(g.id)}"`;
  return flat?`<section ${attrs}><div class="group-summary">${heading}</div>${body}</section>`:`<details ${attrs} ${planDisclosure(key,false)}><summary class="group-summary">${heading}</summary>${body}</details>`;
 }
@@ -209,7 +198,7 @@ function dayCard(entry,initial){
  return `<details class="day itinerary-day" id="day-${attr(d.id)}" ${planDisclosure('day-'+d.id,initial)}><summary class="plan-summary day-summary"><span class="day-number">Day ${number}</span><span class="day-summary-title"><strong>${text(dateLabel)}</strong><span>${text(d.title||'Open day')}</span></span><span class="day-count">${activities.length} ${activities.length===1?'activity':'activities'}</span></summary>
  <div class="plan-day-content">${notesHTML(d)}<div class="day-activities">${activities.map(({activity:a,option:o})=>o?optionCard(o,S.groups[o.groupId],a):`<div class="activity itinerary-activity" data-map-key="activity:${attr(a.id)}"><span class="time">${text(a.time||a.timeBlock||'Anytime')}</span><button data-action="activity" data-id="${attr(a.id)}">${text(a.name||U.ideas[a.ideaId]?.name)}${a.confirmed?'<small>Confirmed</small>':''}${activityPrice(a)}</button>${P.coordinates(U.ideas[a.ideaId])?mapToggleButton('activity:'+a.id):''}${notesHTML(a)}</div>`).join('')||'<p class="day-empty">No activities assigned to this day.</p>'}</div>
  ${entry.groups.length?`<div class="day-options"><p class="muted">Options dated for this day</p>${entry.groups.map(({group,options})=>groupCard(group,options,d.id)).join('')}</div>`:''}
- <section class="inline-entry day-new"><h4>Add activity · ${text(dateLabel)}</h4><div data-inline-activity="${attr(d.id)}"></div></section><div class="add-row day-actions">${optButton('Use saved item','day-idea',`data-day="${attr(d.id)}"`)}${optButton('Edit day','day',`data-id="${attr(d.id)}"`,'small quiet')}</div></div></details>`;
+ <div class="add-row day-actions">${optButton('+ Activity','add-activity',`data-day="${attr(d.id)}"`)}${optButton('Use saved item','day-idea',`data-day="${attr(d.id)}"`)}${optButton('Edit day','day',`data-id="${attr(d.id)}"`,'small quiet')}</div></div></details>`;
 }
 function stopCard(st,firstDay,initial){
  const layout=P.stopItinerary(S,sid,st.id),range=dateSpan(st.startDate,st.startDate?C.datePlus(st.startDate,Number(st.nights||0)):'');
@@ -249,7 +238,7 @@ function planHTML(){
     <summary class="plan-summary plan-journey-summary"><span class="plan-summary-title"><strong>${text(group.name)}</strong>${date?`<span class="plan-nights">${text(shortDate(date))}</span>`:''}</span><span class="plan-summary-meta">${text([context,extra].filter(Boolean).join(' · '))}</span></summary>
     <div class="plan-journey-content">${parts.length?`<ol class="journey-legs">${legRows(representative)}</ol>`:representative?`<p class="journey-lead">${[representative.fields?.departureTime?'Departs '+representative.fields.departureTime:'',extra].filter(Boolean).map(text).join(' · ')}</p>`:''}
     <div class="add-row">${optButton('Edit travel','group',`data-id="${attr(group.id)}"`)}${representative?optButton('Edit flight or travel option','option',`data-id="${attr(representative.id)}"`):''}</div>
-    ${options.length===1?`<div class="single-travel-choice" data-group-id="${attr(group.id)}" id="item-${attr(representative.id)}"><span>${group.selectedId===representative.id?'Selected option':'Saved option'}</span><strong>${(()=>{const cost=C.cost(S,representative,fx());return cost.unknown?'Price not added':money(cost.amount)+' group total';})()}</strong><div class="add-row">${optButton('Edit price','option-price',`data-id="${attr(representative.id)}"`)}${group.selectedId===representative.id?optButton('Clear selection','unselect',`data-id="${attr(group.id)}"`):optButton('Select','select',`data-id="${attr(representative.id)}"`)}${optButton('More actions','option-more',`data-id="${attr(representative.id)}"`)}</div></div>`:options.length?`<details><summary>Flight and travel options</summary><div data-group-id="${attr(group.id)}">${options.map(o=>optionCard(o,group)).join('')}</div></details>`:''}${inlineOptionShell(group)}</div>
+    ${options.length===1?`<div class="single-travel-choice" data-group-id="${attr(group.id)}" id="item-${attr(representative.id)}"><span>${group.selectedId===representative.id?'Selected option':'Saved option'}</span><strong>${(()=>{const cost=C.cost(S,representative,fx());return cost.unknown?'Price not added':money(cost.amount)+' group total';})()}</strong><div class="add-row">${optButton('Edit price','option-price',`data-id="${attr(representative.id)}"`)}${group.selectedId===representative.id?optButton('Clear selection','unselect',`data-id="${attr(group.id)}"`):optButton('Select','select',`data-id="${attr(representative.id)}"`)}${optButton('More actions','option-more',`data-id="${attr(representative.id)}"`)}</div></div>`:options.length?`<details><summary>Flight and travel options</summary><div data-group-id="${attr(group.id)}">${options.map(o=>optionCard(o,group)).join('')}</div></details>`:''}${optionEntryActions(group)}</div>
    </details></section>`;
  };
  let body=slots.before.map(journey).join('');
@@ -600,9 +589,9 @@ function goToRouteStop(id){
  routeStopId=id;routeJumpId=id;jump(id);
 }
 function render(){if(!S||!U)return;
- for(const host of app.querySelectorAll('[data-draft-key]')){const f=host.querySelector('form');if(f){const fields=formValues(f);if(fields.name||fields.quote_amount!=null||fields.notes||fields.website||f.querySelector('.inline-leg'))inlineDrafts.set(host.dataset.draftKey,{type:f.elements.type?.value,fields,legs:[...f.querySelectorAll('.inline-leg')].map(el=>formValues(el))});}}if(budgetTrial&&budgetTrial.sid!==sid)budgetTrial=null;const scroll=window.scrollY,routeLeft=app.querySelector('.route-strip')?.scrollLeft||0;
+ if(budgetTrial&&budgetTrial.sid!==sid)budgetTrial=null;const scroll=window.scrollY,routeLeft=app.querySelector('.route-strip')?.scrollLeft||0;
  for(const disclosure of app.querySelectorAll('[data-plan-disclosure]'))planDisclosures.set(disclosure.dataset.planDisclosure,disclosure.open);
- mapDrawEpoch++;if(mapInstance){mapInstance.stop();mapInstance.remove();mapInstance=null;}mapMarkers=new Map();const ss=C.stops(S,sid);document.title=S.meta.name+' · Furlong';const nav=[['plan','','Itinerary'],['ideas','','Saved Ideas'],['map','','Map'],['compare','','Compare'],['travel','','Travel'],...(prefs().tasksEnabled!==false?[['tasks','','Tasks']]:[]),['budget','','Budget'],['settings','','Settings']];const body=view==='plan'?planHTML():view==='ideas'?ideasHTML():view==='tasks'?tasksHTML():view==='compare'?compareHTML():view==='budget'?budgetHTML():view==='travel'?travelHTML():view==='map'?mapHTML():settingsHTML();app.innerHTML=`<div class="shell ${view==='plan'?'plan-view':''} density-${prefs().density||'compact'} ${prefs().showNotes===false?'hide-notes':''}"><aside class="sidebar"><a class="brand" href="/"><picture class="brand-mark"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.svg?v=1" type="image/svg+xml"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.png?v=1" type="image/png"><source srcset="/static/brand/bear-walking.svg?v=1" type="image/svg+xml"><img class="furlong-bear-mark" src="/static/brand/bear-walking.png?v=1" alt="" width="64" height="32" decoding="async"></picture><span class="wordmark">furlong<span>.</span></span></a><nav class="nav-stack" aria-label="Trip navigation">${nav.map(([id,icon,name])=>`<button data-action="view" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${name}</button>`).join('')}</nav><div class="mobile-account"><a class="button small" href="/">My Trips</a>${optButton('Sign out','logout','','small quiet')}</div><div class="sidebar-footer"><a href="/">← My Trips</a>${optButton('Sign out','logout','','small quiet')}</div></aside><main class="main" id="workspace" tabindex="-1"><header class="topbar"><div class="title-group"><div><h1>${text(S.meta.name)}</h1>${tripHeaderHTML()}</div></div><div class="header-actions"><span class="sync" data-sync>Saved</span>${optButton('Undo','undo','','small quiet')}${optButton('+ Add idea','add-idea','','primary small')}${optButton('Settings','view','data-view="settings"','small')}</div></header>${!navigator.onLine?'<p class="offline-banner">Offline. Your downloaded plans remain available; edits and expenses will sync when you reconnect.</p>':''}<div class="modebar"><div class="tabs" aria-label="Itinerary alternatives">${scenarios().map((s,i)=>`<button style="--city:${colors[i%colors.length][0]}" class="${s.id===sid?'active':''}" aria-pressed="${s.id===sid}" data-action="scenario" data-id="${s.id}">${text(s.name)}${s.id===S.meta.activeScenario?' ·':''}</button>`).join('')}</div>${view==='plan'?`<div class="segmented" role="group" aria-label="Workspace detail">${optButton('Compact','density','data-value="compact"',prefs().density!=='detailed'?'active':'')}${optButton('Detailed','density','data-value="detailed"',prefs().density==='detailed'?'active':'')}</div>`:''}</div>${view==='plan'?routeStripHTML():''}${body}</main></div>`;updateSync();mountInlineOptions();wireView();if(view==='budget')wireBudget();window.scrollTo({top:scroll,behavior:'instant'});const route=app.querySelector('.route-strip');if(route){route.scrollLeft=routeLeft;requestAnimationFrame(syncRouteFromScroll);}if(view==='map'||(view==='plan'&&planMapOpen))drawMap();}
+ mapDrawEpoch++;if(mapInstance){mapInstance.stop();mapInstance.remove();mapInstance=null;}mapMarkers=new Map();const ss=C.stops(S,sid);document.title=S.meta.name+' · Furlong';const nav=[['plan','','Itinerary'],['ideas','','Saved Ideas'],['map','','Map'],['compare','','Compare'],['travel','','Travel'],...(prefs().tasksEnabled!==false?[['tasks','','Tasks']]:[]),['budget','','Budget'],['settings','','Settings']];const body=view==='plan'?planHTML():view==='ideas'?ideasHTML():view==='tasks'?tasksHTML():view==='compare'?compareHTML():view==='budget'?budgetHTML():view==='travel'?travelHTML():view==='map'?mapHTML():settingsHTML();app.innerHTML=`<div class="shell ${view==='plan'?'plan-view':''} density-${prefs().density||'compact'} ${prefs().showNotes===false?'hide-notes':''}"><aside class="sidebar"><a class="brand" href="/"><picture class="brand-mark"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.svg?v=1" type="image/svg+xml"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.png?v=1" type="image/png"><source srcset="/static/brand/bear-walking.svg?v=1" type="image/svg+xml"><img class="furlong-bear-mark" src="/static/brand/bear-walking.png?v=1" alt="" width="64" height="32" decoding="async"></picture><span class="wordmark">furlong<span>.</span></span></a><nav class="nav-stack" aria-label="Trip navigation">${nav.map(([id,icon,name])=>`<button data-action="view" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${name}</button>`).join('')}</nav><div class="mobile-account"><a class="button small" href="/">My Trips</a>${optButton('Sign out','logout','','small quiet')}</div><div class="sidebar-footer"><a href="/">← My Trips</a>${optButton('Sign out','logout','','small quiet')}</div></aside><main class="main" id="workspace" tabindex="-1"><header class="topbar"><div class="title-group"><div><h1>${text(S.meta.name)}</h1>${tripHeaderHTML()}</div></div><div class="header-actions"><span class="sync" data-sync>Saved</span>${optButton('Undo','undo','','small quiet')}${optButton('+ Add idea','add-idea','','primary small')}${optButton('Settings','view','data-view="settings"','small')}</div></header>${!navigator.onLine?'<p class="offline-banner">Offline. Your downloaded plans remain available; edits and expenses will sync when you reconnect.</p>':''}<div class="modebar"><div class="tabs" aria-label="Itinerary alternatives">${scenarios().map((s,i)=>`<button style="--city:${colors[i%colors.length][0]}" class="${s.id===sid?'active':''}" aria-pressed="${s.id===sid}" data-action="scenario" data-id="${s.id}">${text(s.name)}${s.id===S.meta.activeScenario?' ·':''}</button>`).join('')}</div>${view==='plan'?`<div class="segmented" role="group" aria-label="Workspace detail">${optButton('Compact','density','data-value="compact"',prefs().density!=='detailed'?'active':'')}${optButton('Detailed','density','data-value="detailed"',prefs().density==='detailed'?'active':'')}</div>`:''}</div>${view==='plan'?routeStripHTML():''}${body}</main></div>`;updateSync();wireView();if(view==='budget')wireBudget();window.scrollTo({top:scroll,behavior:'instant'});const route=app.querySelector('.route-strip');if(route){route.scrollLeft=routeLeft;requestAnimationFrame(syncRouteFromScroll);}if(view==='map'||(view==='plan'&&planMapOpen))drawMap();}
 function jump(id){view='plan';render();requestAnimationFrame(()=>{const target=document.getElementById('stop-'+id)||document.getElementById('group-'+id)||app.querySelector('[data-group-id="'+CSS.escape(id)+'"]')||document.getElementById('day-'+id)||document.getElementById('item-'+id);if(!target){if(id==='bookings'){view='budget';render();}return;}
  const city=target.matches('.stop')?target:target.closest('.stop');if(city){routeJumpId=city.dataset.stopId;selectRouteStop(routeJumpId,{reveal:true});}
  const direct=target.querySelector(':scope > details[data-plan-disclosure]');
@@ -614,24 +603,23 @@ function jump(id){view='plan';render();requestAnimationFrame(()=>{const target=d
 function setView(next){routeJumpId='';mapPinTarget=null;view=next;if(view==='travel'){sid=S.meta.activeScenario||sid;travelWhole=null;}render();window.scrollTo({top:0,behavior:'instant'});}
 function contextGroup(gid){const g=S.groups[gid],st=S.stops[g?.stopId];return {g,st,fields:{startDate:g?.startDate||st?.startDate||'',endDate:g?.endDate||(st?.startDate?C.datePlus(st.startDate,Number(st.nights||0)):''),guests:vals(S.travelers).filter(alive).length||null}};}
 function newIdeaOption(idea,g,fields={}){return {id:uid(),scenarioId:g.scenarioId,groupId:g.id,ideaId:idea.id,type:idea.type,label:'',fields:{...fields},quote:{amount:null,currency:S.meta.currency,basis:'total',quantity:1,units:1,startDate:fields.startDate||'',endDate:fields.endDate||'',conditions:C.conditions(fields),checkedAt:null},quoteHistory:[],stage:'idea',parts:[],bookingId:null,confirmed:false,position:C.options(S,g.id).length,archived:false};}
-function openAddIdea(groupId=null,existingIdeaId=null,mount=null){
+function openAddIdea(groupId=null,existingIdeaId=null){
  const group=groupId&&S.groups[groupId],existing=existingIdeaId&&U.ideas[existingIdeaId];
  const ctx=group?contextGroup(group.id):null;
- const html=`<form ${mount?'class="inline-add-form"':'id="new-idea"'}>
- <p class="muted">${group?(mount?text(S.scenarios[group.scenarioId]?.name):'Adding to '+text(group.name)+' · '+text(S.scenarios[group.scenarioId]?.name)):'Save to your general collection. A name is enough.'}</p>
+ const html=`<form id="new-idea">
+ <p class="muted">${group?'Adding to '+text(group.name)+' · '+text(S.scenarios[group.scenarioId]?.name):'Save to your general collection. A name is enough.'}</p>
  ${field(existing?'Name for this plan':'Name','name',existing?.name||'','text','required maxlength="160"')}
  ${select('Type','type',existing?.type||group?.type||'idea',templates())}
+ <div data-new-option-details></div>
  ${linkField(existing?.website)}
  <div class="add-row">${optButton('Try filling details from link','fill-link')}</div>
  <p data-link-preview-note class="muted"></p>
- <div data-new-option-details></div>
  ${!existing?field('Location','location',ctx?.st?.location||''):''}
  ${field('Notes','notes',existing?.notes||'','textarea')}
  <button class="primary">${group?'Save option':'Save idea'}</button></form>`;
- if(mount)mount.innerHTML=html;else showEditor(existing?'Use '+existing.name:group?'Add an option':'Save an idea',html,'ROOM FOR POSSIBILITIES');
- const form=(mount||editor).querySelector('form');
- const drafts={},savedInline=mount?inlineDrafts.get(mount.dataset.draftKey):null;
- if(savedInline){for(const [key,val] of Object.entries(savedInline.fields))if(form.elements[key])form.elements[key].value=val??'';}
+ showEditor(existing?'Use '+existing.name:group?'Add an option':'Save an idea',html,'ROOM FOR POSSIBILITIES');
+ const form=editor.querySelector('form');
+ const drafts={};
  let renderedType=null;
  const showOptionFields=()=>{
   const container=form.querySelector('[data-new-option-details]');
@@ -655,9 +643,7 @@ function openAddIdea(groupId=null,existingIdeaId=null,mount=null){
   if(legList){
    const addLeg=(values={})=>{const row=document.createElement('fieldset');row.className='inline-leg';row.innerHTML=`<legend>Travel leg</legend><div class="form-grid">${field('From','origin',values.origin||'')}${field('To','destination',values.destination||'')}${field('Departure date','startDate',values.startDate||fields.startDate||'','date')}${field('Arrival date','endDate',values.endDate||'','date')}${field('Departure local time','departureTime',values.departureTime||'','time')}${field('Arrival local time','arrivalTime',values.arrivalTime||'','time')}${field('Mode','mode',values.mode||(type==='flight'?'Flight':''))}${field('Duration (hours, optional)','duration',values.duration??'','number')}</div><button type="button" class="danger" data-remove-draft-leg>Remove leg</button>`;row.querySelector('[data-remove-draft-leg]').onclick=()=>row.remove();legList.append(row);};
    container.querySelector('[data-add-draft-leg]').onclick=()=>{addLeg();legList.lastElementChild.querySelector('input').focus();};
-   for(const leg of savedInline?.legs||[])addLeg(leg);
   }
-  if(savedInline&&savedInline.type===type){for(const [k,v] of Object.entries(savedInline.fields))if(k.startsWith('quote_')||k.startsWith('field_')||k==='dayId'){const el=form.elements[k];if(el)el.value=v??'';}}
   wireQuickPrice(form,'quote_');
  };
  form.elements.type.onchange=showOptionFields;
@@ -693,7 +679,7 @@ function openAddIdea(groupId=null,existingIdeaId=null,mount=null){
    if(day)changes.push(C.scheduleActivityChange(S,option,day,option.label||idea.name,fields));
   }
   addChanges(changes,group?'Save option':'Save idea');
-  if(mount){form.reset();inlineDrafts.delete(mount.dataset.draftKey);mount.replaceChildren();}else{editor.pendingSave=null;editor.close();}render();
+  editor.pendingSave=null;editor.close();render();
   toast(group?'Option saved.':'Idea saved to your collection.');
  };
  form.querySelector('[data-action="fill-link"]').onclick=async()=>{const url=form.elements.website.value,note=form.querySelector('[data-link-preview-note]');if(!url){note.textContent='Paste a link first, or keep entering details manually.';return;}note.textContent='Reading available page details…';try{const response=await requestAPI(`/api/planner/${tid}/link-preview`,{method:'POST',body:JSON.stringify({url})});const data=await response.json();for(const [k,v] of Object.entries(data.suggestions||{}))if(form.elements[k]&&!form.elements[k].value)form.elements[k].value=v;note.textContent=data.notice;}catch(_){note.textContent='Details could not be read. Manual entry is available.';}};}
@@ -790,7 +776,7 @@ function openScheduleOption(id,dayId=null){
    editor.close();render();
   });
 }
-function openActivity(id=null,dayId=null,savedIdeaId=null,mount=null){
+function openActivity(id=null,dayId=null,savedIdeaId=null){
  const old=id&&S.activities[id],idea=U.ideas[savedIdeaId];
  const a=old||{id:uid(),scenarioId:sid,dayId,ideaId:idea?.id,position:vals(S.activities).filter(x=>x.dayId===dayId).length,
   name:idea?.name||'',time:'',timeBlock:'Anytime',duration:null,notes:'',confirmed:false,archived:false};
@@ -802,17 +788,9 @@ function openActivity(id=null,dayId=null,savedIdeaId=null,mount=null){
  `<form id="activity-quote"><h3>Price quote</h3>${quoteFields(q)}
  ${!option?'<label class="check"><input type="checkbox" name="include" checked> Include this activity quote in the budget</label>':`<p class="muted">${S.groups[option.groupId]?.selectedId===option.id?'Included in budget.':'Quote only; select the linked option to include it in the budget.'}</p>`}
  <p class="quote-preview" id="activity-quote-preview"></p><button class="primary">Save price quote</button></form>`;
- const html=`${old&&!moving?linkActions(option||a,'activity-link',id):''}<form ${mount?'class="inline-add-form"':'id="activity-form"'}>${field('Name','name',a.name,'text','required maxlength="160"')}${select('Day','dayId',dayId||a.dayId||'',[['','Unscheduled'],...dayChoices(a.scenarioId)])}<div class="form-grid">${field('Exact local time (optional)','time',/^\d\d:\d\d$/.test(a.time||'')?a.time:'','time')}${select('Loose time block','timeBlock',a.timeBlock||'Anytime',[['','No block'],...(prefs().timeBlocks||[]).map(b=>[b.name,b.name])])}${field('Duration in hours (optional)','duration',a.duration??'','number')}</div>${old?'':newQuote}${field('Notes','notes',a.notes||'','textarea')}${C.itemNotes(a,U,S).filter(note=>note!==a.notes).map(note=>`<div class="shared-notes"><strong>Linked notes</strong><p>${text(note)}</p></div>`).join('')}<label class="label-row"><input name="confirmed" type="checkbox" ${a.confirmed?'checked':''}> Confirmed</label><span class="save-status">${moving?'Save to move this activity.':old?'Changes save when you finish a field.':'Save to add this activity to your plan.'}</span>${!old?`${linkField(idea?.website)}<button class="primary">Save activity</button>`:''}</form>${old&&!moving?quoteForm:''}${option?`<div class="add-row">${optButton('Linked option, quote history & booking','option',`data-id="${option.id}"`)}</div>`:''}${old?`<div class="editor-actions">${optButton('Unschedule; keep idea','unschedule-activity',`data-id="${id}"`,'danger')}</div>`:''}`;
- const inlineHtml=`<form class="inline-add-form"><div class="form-grid">${field('Name','name',a.name,'text','required maxlength="160"')}${field('Exact local time (optional)','time','','time')}</div>
- ${select('Day','dayId',dayId||'',[['','Unscheduled'],...dayChoices(a.scenarioId)])}
- <div class="quick-price">${newQuote}</div>
- <details class="activity-entry-more"><summary>Notes, link & more</summary><div class="form-grid">${select('Time block','timeBlock',a.timeBlock||'Anytime',[['','No block'],...(prefs().timeBlocks||[]).map(b=>[b.name,b.name])])}${field('Duration (hours, optional)','duration','','number')}</div>${linkField(idea?.website)}${field('Notes','notes',a.notes||'','textarea')}<label class="label-row"><input type="checkbox" name="confirmed"> Confirmed</label></details>
- <button class="primary">Save activity</button></form>`;
-
- if(mount)mount.innerHTML=inlineHtml;else showEditor(old?'Edit activity':'Add activity',html);
- const details=(mount||editor).querySelector(mount?'form':'#activity-form');
- const draft=mount&&inlineDrafts.get(mount.dataset.draftKey);
- if(draft)for(const [k,v] of Object.entries(draft.fields)){const el=details.elements[k];if(el){if(el.type==='checkbox')el.checked=Boolean(v);else el.value=v??'';}}
+ const html=`${old&&!moving?linkActions(option||a,'activity-link',id):''}<form id="activity-form">${field('Name','name',a.name,'text','required maxlength="160"')}${select('Day','dayId',dayId||a.dayId||'',[['','Unscheduled'],...dayChoices(a.scenarioId)])}${old?'':`<div class="quick-price">${newQuote}</div>`}<div class="form-grid">${field('Exact local time (optional)','time',/^\d\d:\d\d$/.test(a.time||'')?a.time:'','time')}${select('Loose time block','timeBlock',a.timeBlock||'Anytime',[['','No block'],...(prefs().timeBlocks||[]).map(b=>[b.name,b.name])])}${field('Duration in hours (optional)','duration',a.duration??'','number')}</div>${field('Notes','notes',a.notes||'','textarea')}${C.itemNotes(a,U,S).filter(note=>note!==a.notes).map(note=>`<div class="shared-notes"><strong>Linked notes</strong><p>${text(note)}</p></div>`).join('')}<label class="label-row"><input name="confirmed" type="checkbox" ${a.confirmed?'checked':''}> Confirmed</label><span class="save-status">${moving?'Save to move this activity.':old?'Changes save when you finish a field.':'Save to add this activity to your plan.'}</span>${!old?`${linkField(idea?.website)}<button class="primary">Save activity</button>`:''}</form>${old&&!moving?quoteForm:''}${option?`<div class="add-row">${optButton('Linked option, quote history & booking','option',`data-id="${option.id}"`)}</div>`:''}${old?`<div class="editor-actions">${optButton('Unschedule; keep idea','unschedule-activity',`data-id="${id}"`,'danger')}</div>`:''}`;
+ showEditor(old?'Edit activity':'Add activity',html);
+ const details=editor.querySelector('#activity-form');
  if(!old)wireQuickPrice(details,'quote_');
  const activityChanges=data=>{
   const {website,quote_amount,quote_currency,quote_basis,quote_quantity,quote_units,include,...details}=data;
@@ -845,11 +823,11 @@ function openActivity(id=null,dayId=null,savedIdeaId=null,mount=null){
      const activity=changes[index][2];
      changes.splice(index,1,...C.activityQuoteChanges(S,activity,readQuote(data,'quote_'),data.include));
     }
-    addChanges(changes,old?'Move activity':'Add activity');if(mount){inlineDrafts.delete(mount.dataset.draftKey);mount.replaceChildren();}else editor.close();render();
+    addChanges(changes,old?'Move activity':'Add activity');editor.close();render();
    }catch(error){toast(error.message);}
   };
  }
- const form=mount?null:editor.querySelector('#activity-quote');
+ const form=editor.querySelector('#activity-quote');
  if(form){
   const preview=()=>{const data=formValues(form),total=C.quoteTotal(data),out=editor.querySelector('#activity-quote-preview');try{out.textContent=total===null?'No price saved. A price in notes does not count toward the budget.':'Quote total: '+money(total,(data.currency||S.meta.currency).toUpperCase());}catch(_){out.textContent='Enter a three-letter currency code.';}};
   form.oninput=preview;preview();
