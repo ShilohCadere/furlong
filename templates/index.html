@@ -78,19 +78,10 @@
                         {% for trip in trips %}
                             <article class="trip-card">
                             <a href="{{ url_for('planner_workspace', trip_id=trip.id) }}" class="trip-card-link">
+                                <div class="trip-country-cover"><span>Destination</span><strong>{{ trip.destination or "Destination not set" }}</strong></div>
 
                                 <div class="trip-details">
                                     <h3>{{ trip.name }}</h3>
-
-                                    {% if trip.destination %}
-                                        <p class="trip-destination">
-                                            {{ trip.destination }}
-                                        </p>
-                                    {% else %}
-                                        <p class="trip-destination muted">
-                                            Destination not set
-                                        </p>
-                                    {% endif %}
 
                                     <span class="trip-status">Planning</span>
                                 </div>

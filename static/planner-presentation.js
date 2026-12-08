@@ -94,7 +94,7 @@ function mapPoints(s,u,sid,{day='',backups=false,unscheduled=false}={}){
  const stops=C.stops(s,sid),stopIds=new Set(stops.map(st=>st.id)),focus=day&&s.days[day];
  if(day&&(!live(focus)||focus.scenarioId!==sid||!stopIds.has(focus.stopId)))return [];
  const points=[],linked=new Set(),scheduled=new Set();
- const push=(kind,record,name,location,stopId,extra={})=>points.push({key:kind+':'+record.id,kind,id:record.id,name,coordinates:coordinates(location),stopId,...extra});
+ const push=(kind,record,name,location,stopId,extra={})=>points.push({key:kind+':'+record.id,kind,id:record.id,name,coordinates:coordinates(location),address:location?.location||'',ideaId:kind==='idea'?record.id:record.ideaId,stopId,...extra});
  for(const st of stops)if(!focus||focus.stopId===st.id)push('stop',st,st.name,st,st.id);
  const activities=values(s.activities).filter(a=>live(a)&&a.scenarioId===sid&&live(s.days[a.dayId])&&s.days[a.dayId].scenarioId===sid&&stopIds.has(s.days[a.dayId].stopId));
  for(const a of activities){linked.add(a.ideaId);if(a.optionId)scheduled.add(a.optionId);}
@@ -134,5 +134,45 @@ function stopItinerary(s,sid,stopId){
  return {days,stays,unscheduled};
 }
 function routeStops(s,sid){return C.stops(s,sid).map(st=>({id:st.id,name:st.name||st.location||'Unnamed stop',location:st.location||st.name||'',start:validDate(st.startDate)?st.startDate:null,end:validDate(st.startDate)&&st.nights!=null&&st.nights!==''&&Number.isFinite(Number(st.nights))&&Number(st.nights)>=0?C.datePlus(st.startDate,Number(st.nights)):null}));}
-return {routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints};
+function travelDurations(s,sid){
+ const byDay=new Map();let total=0,unknown=0;
+ for(const g of C.groups(s,sid)){
+  const o=s.options[g.selectedId];if(!live(o)||!['flight','transport'].includes(o.type))continue;
+  const segments=o.parts?.length?o.parts.filter(live):[o];
+  const first=segments[0]?.fields||{},last=segments.at(-1)?.fields||{};
+  const start=C.zonedStamp(first.startDate,first.departureTime,first.originZone),end=C.zonedStamp(last.endDate||last.startDate,last.arrivalTime,last.destinationZone);
+  const times=segments.map(C.duration),elapsed=start!==null&&end!==null&&end>=start?(end-start)/3600000:null;
+  if(elapsed===null&&(!times.length||times.some(n=>!Number.isFinite(n))))unknown++;
+  const hours=elapsed??times.reduce((sum,n)=>sum+(Number.isFinite(n)?n:0),0);
+  const date=first.startDate||o.fields?.startDate||g.startDate;
+  total+=hours;if(validDate(date))byDay.set(date,(byDay.get(date)||0)+hours);else if(hours)unknown++;
+ }
+ const longest=[...byDay.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).find(([,hours])=>hours>0);
+ return {total,unknown,longest:longest?{date:longest[0],hours:longest[1]}:null};
+}
+function stopChanges(base,other){
+ const collect=stops=>{const m=new Map();for(const stop of stops){const name=String(stop.name||stop.location||'Unnamed stop').trim(),key=name.toLocaleLowerCase();const old=m.get(key);m.set(key,{name,nights:(old?.nights||0)+Number(stop.nights||0)});}return m;};
+ const a=collect(base),b=collect(other),changes=[];
+ for(const [key,stop] of b){if(!a.has(key))changes.push('Adds '+stop.name);else if(stop.nights!==a.get(key).nights){const d=stop.nights-a.get(key).nights;changes.push(stop.name+' · '+Math.abs(d)+(Math.abs(d)===1?' night':' nights')+(d>0?' more':' fewer'));}}
+ for(const [key,stop] of a)if(!b.has(key))changes.push('Skips '+stop.name);
+ const common=(stops,other)=>stops.map(st=>String(st.name||st.location||'Unnamed stop').trim().toLocaleLowerCase()).filter(k=>other.has(k)).join('|');
+ if(common(base,b)!==common(other,a))changes.push('Changes stop order');
+ return changes;
+}
+function budgetCategories(s,sid,fx){
+ const types={hotel:'Accommodation',castle:'Accommodation',accommodation:'Accommodation',flight:'Flights',transport:'Ground transport',activity:'Activities',experience:'Activities',restaurant:'Food',dining:'Food',food:'Food',other:'Other'};
+ const sums=new Map(),seen=new Set();
+ const add=(name,amount=0,unknown=false)=>{const label=types[String(name||'other').toLowerCase()]||String(name||'Other').replace(/^./,c=>c.toUpperCase());const row=sums.get(label)||{label,amount:0,unknown:0};row.amount+=Number(amount);row.unknown+=Number(unknown);sums.set(label,row);};
+ for(const g of C.groups(s,sid)){const o=s.options[g.selectedId];if(live(o)){const v=C.cost(s,o,fx,seen);add(o.type||g.type,v.amount,v.unknown);}else if(g.allowance!=null)add(g.type,g.allowance);}
+ add('food',s.scenarios[sid]?.foodAllowance||0);
+ for(const e of values(s.expenses).filter(e=>live(e)&&e.scenarioId===sid&&!e.coveredByAllowance)){const v=C.cost(s,{id:e.id,expenseId:e.id,quote:{amount:e.amount,currency:e.currency||s.meta.currency,basis:'total'}},fx);add(e.category,v.amount,v.unknown);}
+ return [...sums.values()].sort((a,b)=>a.label.localeCompare(b.label));
+}
+function lodgingForNight(s,option,date){
+ if(!['hotel','accommodation','castle'].includes(option?.type)||!validDate(date))return null;
+ const booking=C.booking(s,option),start=booking?.fields?.startDate||option.fields?.startDate,end=booking?.fields?.endDate||option.fields?.endDate;
+ if(!validDate(start)||!validDate(end)||date<start||date>=end)return null;
+ return {start,end,night:C.dayNumber(date)-C.dayNumber(start)+1,nights:C.dayNumber(end)-C.dayNumber(start)};
+}
+return {travelDurations,stopChanges,budgetCategories,lodgingForNight,routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints};
 });

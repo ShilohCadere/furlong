@@ -141,7 +141,7 @@ function needsRecheck(o){const q=o.quote;if(!q||q.amount===null||q.amount===unde
 const quoteTotal=q=>q?.amount===null||q?.amount===undefined?null:Number(q.amount)*(q.basis==='total'?1:Number(q.quantity??1)*Number(q.units??1));
 const exchange=(amount,currency,base,rates)=>currency===base?Number(amount):rates?.[currency]?Number(amount)*Number(rates[currency]):null;
 function cost(s,o,fx,seen=new Set()){
-if(o.parts?.length){const list=o.parts.map(p=>cost(s,p,fx,seen));return {amount:list.reduce((n,c)=>n+c.amount,0),unknown:list.some(c=>c.unknown),provisional:list.some(c=>c.provisional),paid:list.reduce((n,c)=>n+c.paid,0)};}
+if(o.parts?.length&&!(o.fields?.priceCoversLegs===true&&o.quote?.amount!=null&&!o.parts.some(p=>booking(s,p)||p.quote?.amount!=null))){const list=o.parts.map(p=>cost(s,p,fx,seen));return {amount:list.reduce((n,c)=>n+c.amount,0),unknown:list.some(c=>c.unknown),provisional:list.some(c=>c.provisional),paid:list.reduce((n,c)=>n+c.paid,0)};}
 const reservation=booking(s,o),q=reservation?.quote||o.quote,original=quoteTotal(q),base=s.meta.currency;
 if(reservation&&seen.has(reservation.id))return {amount:0,paid:0,unknown:false,provisional:false};
 if(reservation)seen.add(reservation.id);
