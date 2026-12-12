@@ -168,3 +168,31 @@ test('remove a plan option and its own scheduled row together without deleting q
  assert.deepEqual(changes[2][2],{...a,dayId:null});
  assert.equal(a.dayId,'d');
 });
+
+test('selected cost replaces allowance, including equal, cheaper and more expensive prices',()=>{
+ const s=fixture(),g=s.groups.g;
+ assert.equal(C.allowanceImpact(s,g,{}),null);
+ g.allowance=200;
+ const before=JSON.stringify(s);
+ for(const [GBP,delta] of [[2,0],[1.5,-50],[2.25,25],[2.0001,0.01]]){
+  assert.deepEqual(C.allowanceImpact(s,g,{GBP}),{allowance:200,selected:true,delta});
+  assert.equal(C.budget(s,'s',{GBP}).amount.toFixed(2),(220+delta).toFixed(2));
+ }
+ assert.equal(C.allowanceImpact(s,g,{}).delta,null);
+ assert.equal(JSON.stringify(s),before);
+ g.selectedId=null;
+ assert.deepEqual(C.allowanceImpact(s,g,{}),{allowance:200,selected:false,delta:0});
+ assert.equal(C.budget(s,'s',{}).amount,220);
+});
+test('allowance comparison handles shared bookings, archived options and zero allowance',()=>{
+ const s=fixture(),g=s.groups.g;
+ g.allowance=50;
+ s.bookings.b={id:'b',quote:s.options.o.quote};
+ s.options.o.bookingId='b';
+ s.groups.h={...g,id:'h',selectedId:'p',allowance:null};
+ s.options.p={...s.options.o,id:'p',groupId:'h'};
+ assert.equal(C.allowanceImpact(s,g,{GBP:2}).delta,-50);
+ s.options.o.archived=true;
+ g.allowance=0;
+ assert.deepEqual(C.allowanceImpact(s,g,{}),{allowance:0,selected:false,delta:0});
+});

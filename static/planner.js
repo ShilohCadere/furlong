@@ -177,7 +177,7 @@ function groupCard(g,visibleOptions=null,scope='',flat=false){
  const opts=visibleOptions||C.options(S,g.id),suffix=scope?'-'+scope:'',key='group-'+g.id+suffix;
  const heading=`<strong>${text(g.name)}</strong><span>${opts.length} ${opts.length===1?'option':'options'}</span>`;
  const tools=`<div class="group-tools">${optButton(g.type==='flight'?'Route & placement':'Group settings','group',`data-id="${attr(g.id)}"`,'small quiet')}</div>`;
- const body=`<div class="group-content">${flat?'':tools}${g.notes?`<p class="option-note">${text(g.notes)}</p>`:''}<div class="option-list">${opts.length?opts.map(o=>optionCard(o,g)).join(''):'<p class="muted">No options saved.</p>'}</div>${optionEntryActions(g)}</div>`;
+ const body=`<div class="group-content">${allowanceHint(g)}${flat?'':tools}${g.notes?`<p class="option-note">${text(g.notes)}</p>`:''}<div class="option-list">${opts.length?opts.map(o=>optionCard(o,g)).join(''):'<p class="muted">No options saved.</p>'}</div>${optionEntryActions(g)}</div>`;
  const attrs=`class="decision-group itinerary-group" id="${attr(key)}" data-group-id="${attr(g.id)}"`;
  const redundant=flat&&!scope&&g.name?.trim().toLowerCase()==='accommodation';
  return flat?`<section ${attrs}><div class="group-summary">${redundant?'':heading}${tools}</div>${body}</section>`:`<details ${attrs} ${planDisclosure(key,false)}><summary class="group-summary">${heading}</summary>${body}</details>`;
@@ -249,7 +249,7 @@ function planHTML(){
   return `<section class="transfer" id="journey-${attr(group.id)}" style="--from:${surface(from,'#152d40')};--to:${surface(to,'#302440')}">
    <details ${planDisclosure('journey-'+group.id,false)}>
     <summary class="plan-summary plan-journey-summary"><span class="plan-summary-title"><strong>${text(group.name)}</strong>${date?`<span class="plan-nights">${text(shortDate(date))}</span>`:''}</span><span class="plan-summary-meta">${text([context,extra].filter(Boolean).join(' · '))}</span>${representative?optButton('Edit','option',`data-id="${attr(representative.id)}" aria-label="Edit ${attr(title(representative))}"`,'small quick-edit'):optButton('Edit','group',`data-id="${attr(group.id)}"`)}</summary>
-    <div class="plan-journey-content">${parts.length?`<ol class="journey-legs">${legRows(representative)}</ol>`:representative?`<p class="journey-lead">${[representative.fields?.departureTime?'Departs '+representative.fields.departureTime:'',extra].filter(Boolean).map(text).join(' · ')}</p>`:''}
+    <div class="plan-journey-content">${allowanceHint(group)}${parts.length?`<ol class="journey-legs">${legRows(representative)}</ol>`:representative?`<p class="journey-lead">${[representative.fields?.departureTime?'Departs '+representative.fields.departureTime:'',extra].filter(Boolean).map(text).join(' · ')}</p>`:''}
     <div class="add-row">${optButton('Edit travel','group',`data-id="${attr(group.id)}"`)}${representative?optButton('Edit flight or travel option','option',`data-id="${attr(representative.id)}"`):''}</div>
     ${options.length===1?`<div class="single-travel-choice" data-group-id="${attr(group.id)}" id="item-${attr(representative.id)}"><span>${group.selectedId===representative.id?'Selected option':'Saved option'}</span><strong>${(()=>{const cost=C.cost(S,representative,fx());return cost.unknown?'Price not added':money(cost.amount)+' group total';})()}</strong><div class="add-row">${optButton('Edit price','option-price',`data-id="${attr(representative.id)}"`)}${group.selectedId===representative.id?optButton('Clear selection','unselect',`data-id="${attr(group.id)}"`):optButton('Select','select',`data-id="${attr(representative.id)}"`)}${optButton('More actions','option-more',`data-id="${attr(representative.id)}"`)}</div></div>`:options.length?`<details><summary>Flight and travel options</summary><div data-group-id="${attr(group.id)}">${options.map(o=>optionCard(o,group)).join('')}</div></details>`:''}${optionEntryActions(group)}</div>
    </details></section>`;
@@ -384,6 +384,19 @@ function applyBudgetTrial(){
  budgetTrial=null;
  render();
 }
+function allowanceMessage(g,groups=S.groups){
+ const impact=C.allowanceImpact({...S,groups},g,fx());
+ if(!impact)return '';
+ const fmt=value=>new Intl.NumberFormat(undefined,{style:'currency',currency:S.meta.currency}).format(value);
+ const amount=fmt(impact.allowance);
+ if(!impact.selected)return `The ${amount} allowance counts until you select an option.`;
+ const change=impact.delta===null?'Price or exchange rate needed to compare totals.':
+  impact.delta===0?'Trip total unchanged.':`Trip total ${fmt(Math.abs(impact.delta))} ${impact.delta>0?'higher':'lower'} than with the allowance.`;
+ return `The selected option replaces the ${amount} allowance. ${change}`;
+}
+function allowanceHint(g,groups=S.groups){
+ return g.allowance==null?'':`<p class="allowance-hint" data-allowance-for="${attr(g.id)}">${text(allowanceMessage(g,groups))}</p>`;
+}
 function budgetHTML(){
  const sc=activeScenario(),groups=budgetTrial?trialBudgetGroups():S.groups;
  const budgetEntries=C.groups(S,sid).flatMap(g=>{
@@ -396,7 +409,7 @@ function budgetHTML(){
   const control=budgetTrial
    ?`<label for="${choiceId}">${text(g.name)}</label><select id="${choiceId}" data-budget-choice="${attr(g.id)}">${choices.map(([id,label])=>`<option value="${attr(id)}" ${id===selected?'selected':''}>${text(label)}</option>`).join('')}</select>`
    :`<label>${text(g.name)}</label><strong>${text(choices.find(([id])=>id===selected)[1])}</strong>`;
-  return [{group:g,html:`<div class="budget-choice">${control}</div>`}];
+  return [{group:g,html:`<div class="budget-choice">${control}${allowanceHint(groups[g.id],groups)}</div>`}];
  });
  const stops=C.stops(S,sid),stopName=id=>S.stops[id]?.name||S.stops[id]?.location||'',buckets=new Map();
  const typeName=t=>({hotel:'Accommodation',accommodation:'Accommodation',flight:'Flights',transport:'Transport',activity:'Activities',experience:'Activities',food:'Food',dining:'Food'}[String(t||'').toLowerCase()]||String(t||'Other').replace(/^./,c=>c.toUpperCase()));
@@ -430,7 +443,11 @@ function wireBudget(){
  };
  const form=document.getElementById('budget-trial-form');
  form.onsubmit=e=>{e.preventDefault();const d=new FormData(form),amount=Number(d.get('amount')),name=String(d.get('name')||'').trim();if(!name||!Number.isFinite(amount))return;budgetTrial.extras.push({name,amount});render();};
- for(const el of document.querySelectorAll('[data-budget-choice]'))el.onchange=()=>{budgetTrial.choices[el.dataset.budgetChoice]=el.value||null;updateSummary();};
+ for(const el of document.querySelectorAll('[data-budget-choice]'))el.onchange=()=>{budgetTrial.choices[el.dataset.budgetChoice]=el.value||null;updateSummary();
+  const groups=trialBudgetGroups();
+  for(const hint of app.querySelectorAll('.budget-choice [data-allowance-for]'))
+   hint.textContent=allowanceMessage(groups[hint.dataset.allowanceFor],groups);
+ };
 }
 function reimbursementHTML(){const people={...S.travelers,...S.households},paid={};for(const p of vals(S.payments).filter(alive))paid[p.payerId]=(paid[p.payerId]||0)+(p.refund?-1:1)*Number(p.baseAmount||0);return `<h3>Who paid & reimbursements</h3><p class="muted" style="margin:10px 0">Cost shares are separate from who paid. Reimbursements do not increase the trip cost.</p><div class="table-wrap"><table><thead><tr><th>Traveler / household</th><th>Paid to providers</th><th>Allocated share</th></tr></thead><tbody>${vals(people).filter(alive).map(p=>{let share=0;for(const booking of vals(S.bookings).filter(x=>!x.canceled)){const amount=C.exchange(C.quoteTotal(booking.quote),booking.quote?.currency,S.meta.currency,fx());share+=(amount||0)*Number(booking.allocations?.[p.id]||0)/100;}for(const exp of vals(S.expenses).filter(x=>alive(x)&&x.scenarioId===sid))share+=(C.exchange(exp.amount,exp.currency,S.meta.currency,fx())||0)*Number(exp.allocations?.[p.id]||0)/100;return `<tr><td>${text(p.name)}</td><td>${money(paid[p.id]||0)}</td><td>${money(share)}</td></tr>`;}).join('')}</tbody></table></div>${optButton('+ Record reimbursement','reimbursement')}<div class="file-list">${vals(S.reimbursements).filter(alive).map(r=>`<p class="muted">${text(people[r.fromId]?.name||'Traveler')} → ${text(people[r.toId]?.name||'Traveler')} · ${money(r.amount,r.currency)} · ${text(r.date)}</p>`).join('')}</div>`;}
 function travelHTML(){
@@ -717,7 +734,18 @@ const quoteForm=editor.querySelector('#quote-form');if(quoteForm){const preview=
 editor.querySelector('#option-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const uploaded=await upload(f);if(uploaded){saveItem({attachments:[...(item.attachments||[]),uploaded]});openOption(id,partId);}};wireEditorActions();}
 function filesHTML(files){return `<div class="file-list">${files.map(f=>`<a href="${attr(f.url)}" download>${text(f.name)} ↗</a>`).join('')||'<p class="muted">No files attached.</p>'}</div>`;}
 async function upload(file){if(!navigator.onLine){toast('Connect to upload a new attachment. Downloaded attachments remain available offline.');return null;}try{const data=new FormData();data.append('file',file);const r=await requestAPI(`/api/planner/${tid}/files`,{method:'POST',body:data});if(!r.ok)throw Error('Upload failed. Use a supported file up to 10 MB.');return await r.json();}catch(e){toast(e.message);return null;}}
-function openGroup(id=null,stopId=null,type='hotel',from=null,to=null){const old=id&&S.groups[id],st=S.stops[old?.stopId||stopId];const record=old||{id:uid(),scenarioId:sid,stopId:stopId||null,name:from?S.stops[from].name+' → '+S.stops[to].name:type==='hotel'?'Accommodation':'New decision',type,selectedId:null,allowance:null,notes:'',position:C.groups(S,sid).length,fromStopId:from,toStopId:to,startDate:st?.startDate||null,endDate:st?.startDate?C.datePlus(st.startDate,Number(st.nights||0)):null,archived:false};showEditor(old?'Edit decision group':'Add a decision group',`<form id="group-form"><p class="muted">The group stays even if you remove all its options. Different option types can compete here.</p>${field('Label','name',record.name,'text','required maxlength="160"')}${select('Suggested type for new options','type',record.type,templates())}${select('Stop / scope','stopId',record.stopId||'',[['','Between stops / shared transport'],...C.stops(S,sid).map(s=>[s.id,s.name])])}<div class="form-grid">${field('Start date (optional)','startDate',record.startDate||'','date')}${field('End date (optional)','endDate',record.endDate||'','date')}</div>${select('Itinerary placement','placement',record.stopId?'auto':record.itineraryPlacement==='before'?'before':record.itineraryPlacement==='after'?'after:'+record.anchorStopId:'auto',[['auto','Automatic: route links, then travel dates'],['before','Before first stop (outbound journey)'],...C.stops(S,sid).map(st=>['after:'+st.id,'After '+st.name])])}${field('Allowance before an option is selected ('+S.meta.currency+')','allowance',record.allowance??'','number')}${field('Notes','notes',record.notes||'','textarea')}<button class="primary">${old?'Save group':'Create empty group'}</button></form>${old?`<div class="editor-actions">${optButton('Remove group from plan','archive-group',`data-id="${id}"`,'danger')}</div>`:''}`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();const d=formValues(e.target),{placement,...data}=d,manual=placement!=='auto';addChanges([['groups',record.id,{...record,...data,stopId:manual?null:d.stopId||null,itineraryPlacement:placement==='before'?'before':placement.startsWith('after:')?'after':'auto',anchorStopId:placement.startsWith('after:')?placement.slice(6):null,startDate:d.startDate||null,endDate:d.endDate||null}]],'Edit decision group');editor.pendingSave=null;editor.close();render();};wireEditorActions();}
+function openGroup(id=null,stopId=null,type='hotel',from=null,to=null){const old=id&&S.groups[id],st=S.stops[old?.stopId||stopId];const record=old||{id:uid(),scenarioId:sid,stopId:stopId||null,name:from?S.stops[from].name+' → '+S.stops[to].name:type==='hotel'?'Accommodation':'New decision',type,selectedId:null,allowance:null,notes:'',position:C.groups(S,sid).length,fromStopId:from,toStopId:to,startDate:st?.startDate||null,endDate:st?.startDate?C.datePlus(st.startDate,Number(st.nights||0)):null,archived:false};showEditor(old?'Edit decision group':'Add a decision group',`<form id="group-form"><p class="muted">The group stays even if you remove all its options. Different option types can compete here.</p>${field('Label','name',record.name,'text','required maxlength="160"')}${select('Suggested type for new options','type',record.type,templates())}${select('Stop / scope','stopId',record.stopId||'',[['','Between stops / shared transport'],...C.stops(S,sid).map(s=>[s.id,s.name])])}<div class="form-grid">${field('Start date (optional)','startDate',record.startDate||'','date')}${field('End date (optional)','endDate',record.endDate||'','date')}</div>${select('Itinerary placement','placement',record.stopId?'auto':record.itineraryPlacement==='before'?'before':record.itineraryPlacement==='after'?'after:'+record.anchorStopId:'auto',[['auto','Automatic: route links, then travel dates'],['before','Before first stop (outbound journey)'],...C.stops(S,sid).map(st=>['after:'+st.id,'After '+st.name])])}${field('Allowance before an option is selected ('+S.meta.currency+')','allowance',record.allowance??'','number')}<p class="allowance-hint" data-group-allowance role="status"></p>${field('Notes','notes',record.notes||'','textarea')}<button class="primary">${old?'Save group':'Create empty group'}</button></form>${old?`<div class="editor-actions">${optButton('Remove group from plan','archive-group',`data-id="${id}"`,'danger')}</div>`:''}`);const allowanceInput=editor.querySelector('[name="allowance"]');
+ const refreshAllowance=()=>{
+  const g={...record,allowance:allowanceInput.value===''?null:allowanceInput.valueAsNumber};
+  const selected=alive(S.options[g.selectedId]);
+  const hint=editor.querySelector('[data-group-allowance]');
+  hint.textContent=allowanceMessage(g,{...S.groups,[g.id]:g})||
+   'An allowance counts only when no option is selected.';
+  if(selected)hint.textContent+=' To change the amount counted, edit the selected option’s price or clear the selection.';
+ };
+ allowanceInput.oninput=refreshAllowance;
+ refreshAllowance();
+ editor.querySelector('form').onsubmit=e=>{e.preventDefault();const d=formValues(e.target),{placement,...data}=d,manual=placement!=='auto';addChanges([['groups',record.id,{...record,...data,stopId:manual?null:d.stopId||null,itineraryPlacement:placement==='before'?'before':placement.startsWith('after:')?'after':'auto',anchorStopId:placement.startsWith('after:')?placement.slice(6):null,startDate:d.startDate||null,endDate:d.endDate||null}]],'Edit decision group');editor.pendingSave=null;editor.close();render();};wireEditorActions();}
 function placeSearchHTML(query=''){
  return `<div class="place-search">
  <label>Search for a city or town<input data-place-query value="${attr(query)}" maxlength="100" placeholder="Dublin"></label>
@@ -970,8 +998,19 @@ if(a==='filter-favorites'){ideaFavorites=!ideaFavorites;render();return;}
 if(a==='all-ideas'){ideaScope='all';ideaCity='';ideaSearch='';ideaType='';ideaStatus='';ideaFavorites=false;render();return;}
 if(a==='idea-layout'){ideaList=el.dataset.layout==='list';render();return;}
 if(a==='unused-toggle'){showUnused=!showUnused;render();return;}
-if(a==='select'){const o=S.options[id];editEntity('groups',o.groupId,{selectedId:id},'trip','Select option');render();return;}
-if(a==='unselect'){editEntity('groups',id,{selectedId:null},'trip','Clear selection');render();return;}
+if(a==='select'||a==='unselect'){
+ const selecting=a==='select',gid=selecting?S.options[id].groupId:id,g=S.groups[gid];
+ const before=g.allowance!=null?C.budget(S,sid,fx()):null;
+ editEntity('groups',gid,{selectedId:selecting?id:null},'trip',selecting?'Select option':'Clear selection');
+ render();
+ if(before){
+  const after=C.budget(S,sid,fx()),delta=Math.round((after.amount-before.amount)*100)/100;
+  const message=after.unknown!==before.unknown?'Check missing prices.':delta===0?'Trip total unchanged.':
+   `Trip total ${delta>0?'increased':'decreased'} by ${money(Math.abs(delta))}.`;
+  toast((selecting?'Option replaces allowance. ':'Allowance restored. ')+message);
+ }
+ return;
+}
 if(a==='group'){openGroup(id);return;}
 if(a==='add-group'){openGroup(null,el.dataset.stop||null,el.dataset.type||'idea');return;}
 if(a==='add-connection'){openGroup(null,null,'transport',el.dataset.from,el.dataset.to);return;}

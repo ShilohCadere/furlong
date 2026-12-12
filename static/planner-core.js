@@ -160,6 +160,16 @@ let paid=0,paidOriginal=0,missingPaymentRate=false;
 for(const p of values(s.payments).filter(p=>alive(p)&&(reservation?p.bookingId===reservation.id:o.expenseId?p.expenseId===o.expenseId:p.optionId===o.id))){const sign=p.refund?-1:1,n=exchange(p.baseAmount||0,p.baseCurrency||base,base,fx);if(n===null)missingPaymentRate=true;else paid+=sign*n;if(p.currency===q?.currency)paidOriginal+=sign*Number(p.amount||0);}
 const remaining=original===null?null:Math.max(0,original-paidOriginal),converted=remaining===null?null:exchange(remaining,q.currency||base,base,fx);
 return {amount:paid+(converted??0),unknown:original===null||converted===null||missingPaymentRate,provisional:!reservation&&needsRecheck(o),paid};}
+// Compare complete plans so shared bookings and converted prices count only once.
+function allowanceImpact(s,g,fx){
+ if(g.allowance==null)return null;
+ const allowance=Number(g.allowance),option=s.options[g.selectedId];
+ if(!alive(option))return {allowance,selected:false,delta:0};
+ const without={...s,groups:{...s.groups,[g.id]:{...g,selectedId:null}}};
+ const current=budget(s,g.scenarioId,fx),fallback=budget(without,g.scenarioId,fx);
+ const missing=cost(s,option,fx).unknown||current.unknown!==fallback.unknown;
+ return {allowance,selected:true,delta:missing?null:Math.round((current.amount-fallback.amount)*100)/100};
+}
 function budget(s,sid,fx){let amount=0,unknown=0,provisional=0,paid=0;const seen=new Set();for(const g of groups(s,sid)){const o=s.options[g.selectedId];if(o&&alive(o)){const c=cost(s,o,fx,seen);amount+=c.amount;unknown+=Number(c.unknown);provisional+=Number(c.provisional);paid+=c.paid;}else if(g.allowance!==null&&g.allowance!==undefined)amount+=Number(g.allowance);}
 const scenario=s.scenarios[sid];amount+=Number(scenario?.foodAllowance||0);
 for(const exp of values(s.expenses).filter(x=>alive(x)&&x.scenarioId===sid)){const c=cost(s,{id:exp.id,expenseId:exp.id,quote:{amount:exp.amount,currency:exp.currency||s.meta.currency,basis:'total'}},fx);paid+=c.paid;if(!exp.coveredByAllowance){amount+=c.amount;unknown+=Number(c.unknown);}}
@@ -210,5 +220,5 @@ function previewScenarioShift(s,sid,newStart){
  if(details.some(d=>d.kind==='options'))warnings.push('Saved quotes are unchanged and may need to be rechecked.');
  return {oldStart,newStart,delta,changes,details,held,warnings};
 }
-return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,removeOptionChanges,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,cost,budget,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
+return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,removeOptionChanges,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,cost,budget,allowanceImpact,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
 });
