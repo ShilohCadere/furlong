@@ -154,3 +154,17 @@ test('journey copies prefer the matching populated route and recover older unlin
  assert.equal(copied[1][2].groupId,copied[0][1]);
  assert.equal(s.groups.g.fromStopId,'d');
 });
+
+test('remove a plan option and its own scheduled row together without deleting quotes or related ideas',()=>{
+ const s=fixture(),o=s.options.o;
+ o.ideaId='idea';
+ const a={id:'a',scenarioId:'s',optionId:'o',dayId:'d',ideaId:'idea'};
+ s.activities={a,other:{...a,id:'other',scenarioId:'other'},alternate:{...a,id:'alternate',optionId:'different'},shared:{...a,id:'shared',optionId:null}};
+ const changes=C.removeOptionChanges(s,o);
+ assert.deepEqual(changes.map(([col,id])=>[col,id]),[['options','o'],['groups','g'],['activities','a']]);
+ assert.equal(changes[0][2].archived,true);
+ assert.equal(changes[0][2].quote.amount,100);
+ assert.equal(changes[1][2].selectedId,null);
+ assert.deepEqual(changes[2][2],{...a,dayId:null});
+ assert.equal(a.dayId,'d');
+});

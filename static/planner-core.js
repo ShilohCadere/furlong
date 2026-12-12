@@ -97,6 +97,17 @@ function itemNotes(item,user,s){
  const linkedNotes=alive(linked)&&linked.scenarioId===item.scenarioId?linked.fields?.notes:'';
  return [...new Set([shared,linkedNotes,planning].filter(n=>String(n).trim()))];
 }
+function removeOptionChanges(s,option){
+ const group=s.groups[option.groupId],changes=[['options',option.id,{...option,archived:true}]];
+ if(group.selectedId===option.id)changes.push(['groups',group.id,{...group,selectedId:null}]);
+ // A shared idea alone does not establish ownership of a scheduled row.
+ for(const a of values(s.activities)){
+  if(!alive(a)||a.scenarioId!==option.scenarioId||!a.dayId)continue;
+  if(a.optionId===option.id||(!a.optionId&&group.activityId===a.id&&group.selectedId===option.id))
+   changes.push(['activities',a.id,{...a,dayId:null}]);
+ }
+ return changes;
+}
 function scheduledActivity(s,option){
  const activities=values(s.activities).filter(a=>alive(a)&&a.scenarioId===option.scenarioId);
  return activities.find(a=>a.optionId===option.id)||activities.find(a=>option.ideaId&&a.ideaId===option.ideaId);
@@ -199,5 +210,5 @@ function previewScenarioShift(s,sid,newStart){
  if(details.some(d=>d.kind==='options'))warnings.push('Saved quotes are unchanged and may need to be rechecked.');
  return {oldStart,newStart,delta,changes,details,held,warnings};
 }
-return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,cost,budget,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
+return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,removeOptionChanges,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,cost,budget,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
 });

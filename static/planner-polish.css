@@ -172,3 +172,22 @@ button.primary,.button.primary{box-shadow:none}
 @media(max-width:700px){.route-strip{padding:7px 0 8px;margin-bottom:12px}.route-stops{gap:8px;width:max-content}.route-stops>li{flex:0 0 auto;gap:8px}.route-stops>li:not(:last-child)::after{width:24px;flex:none;min-width:24px}.route-stops button{max-width:200px;min-width:120px;padding:6px 9px;min-height:54px}.route-name{font-size:17px}.route-dates{font-size:11px}}
 @media print{.route-strip{display:none}}
 .route-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* City services stay visible above the daily timeline. */
+.plan-timeline section.itinerary-group>.group-summary::after{display:none}
+.plan-timeline section.itinerary-group>.group-summary{cursor:default}
+.plan-timeline .quick-edit{flex:none;min-height:36px}
+.itinerary-activity .edit-hint{margin-inline-start:10px;font-size:12px;color:var(--muted)}
+.plan-timeline .option-summary{flex-wrap:wrap}
+.plan-timeline .option-summary-main{flex:1 1 135px}
+.plan-timeline .city-days-heading{flex-wrap:wrap;gap:6px}
+@media(max-width:600px){
+ .plan-timeline .activity-time{flex-basis:100%}
+ .plan-timeline .option-summary-main{flex-basis:65%}
+ .plan-timeline .option-summary-price{margin-right:auto;text-align:left}
+ .plan-timeline .plan-journey-summary{flex-wrap:wrap}
+}
+.plan-timeline section.itinerary-group>.group-summary{flex-wrap:wrap;padding-block:4px}
+.plan-timeline section.itinerary-group .group-tools{margin:0 0 0 auto}
+.plan-timeline section.itinerary-group .group-summary>span{margin-left:0}
+.plan-timeline .city-lodging,.plan-timeline .itinerary-day{scroll-margin-top:90px}
