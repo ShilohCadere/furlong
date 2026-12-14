@@ -255,9 +255,14 @@
   grid-template-columns:minmax(0,1fr) auto;
  }
  #app .shell.plan-view .topbar::before {
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:url("brand/polar-horizon.webp") no-repeat center 53% / auto 158%;
-  mask-image:linear-gradient(90deg,transparent 17%,black 37% 65%,transparent 83%);
+  /* Keep the original walking mark and the ice shelf in one 3:1 frame. */
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  top:53%;left:50%;height:158%;aspect-ratio:3;transform:translate(-50%,-53%);
+  background:
+   url("brand/bear-walking.svg?v=1") 44% 55% / 24% auto no-repeat,
+   radial-gradient(ellipse 15% 18% at 45% 52%,#021e35 42%,transparent),
+   url("brand/polar-horizon.webp?v=2") center / 100% 100% no-repeat;
+  mask-image:linear-gradient(90deg,transparent,black 28% 72%,transparent);
  }
  #app .plan-view .topbar .title-group {max-width:46%}
  #app .plan-view .topbar .trip-map-link {
@@ -270,8 +275,8 @@
 @media screen and (max-width:1099px){
  #app .shell.plan-view .topbar{display:grid;grid-template-columns:1fr;gap:0;padding:10px 16px}
  #app .shell.plan-view .topbar::before {
-  background-size:auto 176px;background-position:calc(100% + 76px) 40%;
-  mask-image:linear-gradient(90deg,transparent 36%,black 62%);
+  height:176px;top:40%;left:auto;right:-76px;transform:translateY(-40%);
+  mask-image:linear-gradient(90deg,transparent 16%,black 33%);
  }
  #app .plan-view .topbar .title-group{max-width:56%}
  #app .plan-view .topbar .header-actions{grid-column:1;display:flex;justify-content:flex-start;gap:12px;width:fit-content}
@@ -279,8 +284,8 @@
 @media screen and (max-width:700px) {
  #app .shell.plan-view .topbar{padding:12px 12px 7px}
  #app .shell.plan-view .topbar::before {
-  background-size:auto 128px;background-position:calc(100% + 92px) top;
-  mask-image:linear-gradient(90deg,transparent 35%,black 57%);
+  height:128px;top:0;right:-92px;transform:none;
+  mask-image:linear-gradient(90deg,transparent 16%,black 33%);
  }
  #app .plan-view .topbar .title-group{max-width:54%}
  #app .plan-view .topbar h1{font-size:26px}
@@ -291,5 +296,5 @@
 }
 @media screen and (max-width:360px){
  #app .plan-view .topbar .header-actions{display:grid}
- #app .shell.plan-view .topbar::before {background-size:auto 110px;background-position:calc(100% + 78px) 6px}
+ #app .shell.plan-view .topbar::before {height:110px;right:-78px;top:6px}
 }
