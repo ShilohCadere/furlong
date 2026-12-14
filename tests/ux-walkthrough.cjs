@@ -82,6 +82,20 @@ server.serve_forever()
       await p.locator(".plan-preview").innerText(),
       await p.evaluate(() => document.documentElement.scrollWidth),
     );
+    const day = p.locator(".itinerary-day").first();
+    const stays = p.locator(".stay-fold").first();
+    assert((await day.boundingBox()).y < (await stays.boundingBox()).y);
+    await click(".stay-fold > summary");
+    await p.locator(".city-lodging").first().waitFor();
+    await click(".city-tools > summary");
+    await p.locator(".city-tools [data-action=stop]").first().waitFor();
+    await click(".city-tools > summary");
+    await click(".view-options > summary");
+    await p.locator(".view-options [data-action=density]").first().waitFor();
+    await click(".view-options > summary");
+    await act("collapse-cities");
+    await click(".plan-preview [data-action=jump]");
+    await day.waitFor();
     await act("day");
     await act("archive-day");
     await p

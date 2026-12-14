@@ -53,3 +53,190 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Itinerary workspace */
+@media screen {
+.shell {background:#0b1626;--bg:#0b1626;--gold:#f2ca82}
+.shell .sidebar {background:#0a1422;border-color:#25364c}
+#app .shell .nav-stack button {display:flex;align-items:center;gap:12px;font-size:14px;font-weight:500;padding-inline:13px;border:0;background:none;border-radius:7px;color:#c4d0e0}
+#app .shell .nav-stack button:hover {background:#192b42;color:white}
+#app .shell .nav-stack button.active {background:#23354b;color:#ffda96;box-shadow:inset 3px 0 #eabd72}
+.nav-symbol {flex:none}
+.shell .tabs button .active-plan-label {font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#f0cc8d;margin-left:9px}
+.shell.plan-view .main {margin:0 auto;padding:18px clamp(18px,2.3vw,40px) 60px}
+#app .shell.plan-view .topbar {background:#112239 url('route-horizon.svg') no-repeat 52% center/auto 100%;padding:22px 24px;border:0;border-radius:12px;min-height:132px;gap:14px}
+.plan-view .title-group {max-width:52%;overflow-wrap:anywhere;text-shadow:0 2px 6px #0b1626}
+#app .plan-view .topbar h1 {font:400 clamp(32px,3.2vw,52px)/1.12 Georgia,serif;letter-spacing:-.035em;color:white}
+.plan-view .trip-context {color:#eef4fd;font-size:13px}
+#app .plan-view .topbar .header-actions {display:grid;grid-template-columns:auto auto;align-items:center;gap:5px 10px;background:#0e1e32b8;border-radius:9px;padding:5px 10px}
+#app .plan-view .topbar button {min-height:34px;font-size:13px}
+#app .plan-view .topbar [data-action=add-idea] {background:#f2cb83;color:#172335}
+#app .plan-view .topbar [data-action=trip-summary] {background:#172a40;border:1px solid #59708a}
+#app .plan-view .modebar {padding:7px 0 0;align-items:center;gap:8px;flex-wrap:nowrap;border-bottom:1px solid #2c3c50}
+#app .plan-view .modebar .tabs {flex:1;min-width:0;overflow:auto;flex-wrap:nowrap;gap:16px;scrollbar-width:thin}
+#app .plan-view .tabs button {white-space:nowrap;flex:none;border:0;background:none;border-radius:0;border-bottom:2px solid transparent;box-shadow:none;color:#b6c6d9;padding:8px 3px;min-height:42px}
+#app .plan-view .tabs button.active {color:white;border-color:var(--gold);font-weight:600;background:none}
+#app .plan-view .tabs button:hover {color:var(--gold)}
+.view-options,.city-tools {position:relative;flex:none;color:#c6d6e5;font-size:13px}
+.view-options summary,.city-tools summary {cursor:pointer;padding:9px 2px}
+.view-options .segmented,.city-tools .plan-stop-actions {position:absolute;right:0;top:100%;z-index:16;padding:8px;background:#192c44;border:1px solid #415775;box-shadow:0 8px 24px #0006;border-radius:8px}
+.plan-view .route-strip {margin:0;background:#0b1626;padding:9px 0}
+.plan-view .route-stops {gap:6px;width:max-content}
+.plan-view .route-stops>li {flex:1 0 auto;gap:6px}
+.plan-view .route-stops>li:not(:last-child)::after {min-width:15px;width:auto}
+.plan-view .route-stops button {min-width:0;max-width:195px;padding:7px 10px;gap:1px 5px;color:#d9e4ee;min-height:48px}
+.plan-view .route-stops .route-name {font:600 14px/1.4 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-view .route-marker {color:var(--city)}
+.plan-view .route-stops button[aria-current=location] {background:#1a3046;border-color:transparent;color:#f3d39b}
+.plan-view .route-stops .route-dates {font-size:12px}
+.plan-view .plan-heading {margin:0;padding:14px 0;gap:13px}
+.plan-view .plan-heading h2 {font:400 28px/1.2 Georgia,serif}
+.plan-view .plan-layout-switch button {min-height:32px}
+.plan-view .plan-timeline {padding:0;gap:12px}
+.plan-view .plan-timeline::before,.plan-view .plan-timeline>.stop::before {display:none}
+.plan-view .plan-timeline>.stop {background:#112137;box-shadow:none;border:0;border-radius:10px;overflow:visible;padding:0;margin:0 0 12px}
+.plan-view .stop>details>.plan-stop-summary {background:#1a3049;border:0;border-left:4px solid var(--city);padding:14px 18px;border-radius:9px;gap:12px}
+.plan-view .stop>details[open]>.plan-stop-summary {border-radius:9px 9px 0 0}
+.plan-view .plan-stop-summary .plan-stop-name {font:400 26px/1.15 Georgia,serif;color:#fff}
+.plan-view .plan-stop-content {padding:0 20px 12px;position:relative}
+.plan-view .city-tools {position:absolute;right:20px;top:5px}
+.plan-view .city-tools .plan-stop-actions {width:220px;display:flex;justify-content:flex-start;flex-wrap:wrap;margin:0}
+.plan-view .plan-stop-content>.city-days-heading {justify-content:flex-start;gap:18px;margin:0;padding:6px 95px 6px 0;min-height:50px}
+.plan-view .city-days-heading h3,.plan-view .rail h3 {font:600 12px/1.4 var(--font);text-transform:uppercase;letter-spacing:.1em;color:#bccddd}
+.plan-view .plan-stop-note {padding-right:100px;padding-top:10px;margin:0}
+.plan-view .plan-stop-content .day-grid {display:block;margin:0}
+.plan-view .plan-timeline .itinerary-day {border:0;border-top:1px solid #304259;border-radius:0;background:transparent;overflow:visible;padding:0}
+.plan-view .itinerary-day .day-summary {background:none;min-height:60px;padding:11px 0;gap:14px}
+.plan-view .itinerary-day .day-summary:hover {background:#ffffff06}
+.plan-view .day-summary-title>strong {font-size:16px}
+.plan-view .day-summary-title>span,.plan-view .day-count {font-size:13px}
+.plan-view .day-number {border:0;background:none;font:600 13px var(--font);padding:0;min-width:57px;color:var(--city)}
+.plan-view .plan-timeline .itinerary-day>.plan-day-content {padding:0 0 10px}
+.plan-view .day-activities {border:0;gap:0;padding:0}
+.plan-view .day-activities>.itinerary-activity {display:flex;align-items:center;gap:14px;background:none;border:0;padding:0;min-height:44px}
+.plan-view .itinerary-activity>.time {width:57px;min-width:57px;font-size:13px;color:var(--gold);align-self:center;padding:0;font-variant-numeric:tabular-nums}
+.plan-view .itinerary-activity>[data-action=activity] {padding:8px 0 8px 19px;position:relative;border:0;border-left:1px solid #445b70;border-radius:0;min-height:44px;font-size:15px;flex:1;text-align:left;background:none}
+.plan-view .itinerary-activity>[data-action=activity]::before {content:"";width:7px;height:7px;position:absolute;top:calc(50% - 4px);left:-4px;background:var(--city);border-radius:50%;box-shadow:0 0 0 3px #112137}
+.plan-view .itinerary-activity .edit-hint {float:right;font-size:12px;color:#b6c5db}
+.plan-view .day-actions,.plan-view .city-add-actions {margin:5px 0 0;gap:14px}
+.plan-view :is(.day-actions,.city-add-actions,.city-days-heading) button {color:#b7cee6;border:0;background:none;padding:4px 0;font-size:13px;min-height:34px}
+.plan-view [data-action=add-day],.plan-view [data-action=add-activity] {color:var(--gold);font-weight:600}
+.plan-view .stay-fold {border-top:1px solid #304259}
+.plan-view .stay-fold>summary {cursor:pointer;padding:14px 0;font-size:14px}
+.stay-fold>summary span {margin-left:12px;color:#b6c5db;font-size:13px}
+.plan-view .itinerary-rail {display:flex;flex-direction:column;gap:16px;top:85px;max-height:calc(100dvh - 100px);overflow:auto}
+.plan-view .rail-budget,.plan-view .plan-preview {border:0;border-radius:10px;background:#13263d;padding:20px;margin:0}
+.plan-view .rail-budget h3 {color:#ffda96}
+.cost-track {margin:18px 0 10px;height:5px;background:#304762;border-radius:3px;overflow:hidden}
+.cost-track i {display:block;height:100%;background:#e6bd77}
+.plan-view .rail-budget .metric-line {padding:9px 0;font-size:13px;flex-wrap:wrap;gap:4px}
+.plan-view .rail-budget .metric-line.total {padding-top:14px}
+.budget-limit {color:#b5c5d9;font-size:12px;margin:0}
+.plan-view .plan-preview {display:grid;gap:6px}
+.plan-view .plan-preview button {text-align:left;min-height:32px;padding:4px 0;border-bottom:1px solid #31465c;border-radius:0}
+.plan-view .plan-preview h3 {margin:0 0 6px}
+}
+@media screen and (max-width:1099px) {
+ .plan-view .itinerary-rail {max-height:none;overflow:visible;position:static}
+ .plan-view .plan-map-open .itinerary-rail {display:flex}
+ #app .shell.plan-view .topbar {padding:16px}
+}
+@media screen and (max-width:700px) {
+ .shell .sidebar {display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px 14px 0;gap:3px}
+ .shell .sidebar .brand {margin:0;font-size:24px}
+ .shell .mobile-account {grid-row:1;grid-column:2;display:flex;gap:6px}
+ .shell .mobile-account>* {border:none;background:none;padding:5px;min-height:44px}
+ .shell .sidebar .nav-stack {grid-column:1/-1;display:flex;overflow:auto;gap:14px;min-width:0;padding:0}
+ #app .shell .nav-stack button {padding:0 2px;min-height:44px;gap:6px;background:none;font-size:13px;white-space:nowrap;flex:none}
+ #app .shell .nav-stack button.active {border-radius:0;box-shadow:inset 0 -2px var(--gold);background:none}
+ .shell .nav-symbol {width:16px}
+ .shell.plan-view .main {padding:12px 14px 32px}
+}
+@media screen and (max-width:700px) {
+ #app .shell.plan-view .topbar {display:block;padding:13px 12px 6px;background-size:auto 95px;background-position:78% top;min-height:0}
+ .plan-view .title-group {max-width:100%}
+ #app .plan-view .topbar h1 {font-size:30px}
+ .plan-view .trip-context {font-size:12px;flex-wrap:wrap}
+ #app .plan-view .topbar .header-actions {display:flex;flex-wrap:wrap;justify-content:space-between;padding:5px 0 0;margin-top:9px;gap:3px;background:#112239}
+ #app .plan-view .topbar .header-actions button {font-size:12px;padding:5px 7px;min-height:44px}
+ #app .plan-view .topbar .header-actions .sync {font-size:11px}
+ #app .plan-view .topbar [data-action=trip-summary] {max-width:86px;line-height:1.2}
+ #app .plan-view .modebar {padding-top:0}
+ #app .plan-view .modebar .tabs {gap:12px}
+ .plan-view .view-options summary,.plan-view .city-tools summary {min-height:44px;padding-top:12px}
+ .plan-view .route-strip {padding:4px 0}
+ .plan-view .plan-heading {gap:6px;padding:9px 0;flex-wrap:wrap}
+ .plan-view .plan-heading h2 {font-size:23px}
+ .plan-view .plan-stop-content {padding:0 12px 8px}
+ .plan-view .city-tools {right:12px}
+ .plan-view .stop>details>.plan-stop-summary {padding:11px 10px;gap:6px}
+ .plan-view .plan-stop-summary .plan-stop-name {font-size:22px}
+ .plan-view .plan-stop-summary .plan-summary-meta {font-size:12px}
+ .plan-view .itinerary-day .day-summary {gap:8px}
+ .plan-view .day-summary-title>strong {font-size:14px}
+ .plan-view .day-summary-title>span,.plan-view .day-count {font-size:12px}
+ .plan-view .day-number {min-width:45px}
+ .plan-view .day-activities>.itinerary-activity {gap:6px}
+ .plan-view .itinerary-activity>.time {width:49px;min-width:49px;font-size:12px}
+ .plan-view .itinerary-activity>[data-action=activity] {padding-left:13px;font-size:14px;min-width:100px}
+ .plan-view .day-actions {gap:9px;flex-wrap:wrap}
+ .plan-view :is(.day-actions,.city-add-actions,.city-days-heading,.plan-layout-switch,.plan-preview) button {min-height:44px;font-size:12px}
+}
+@media screen {
+ #app .plan-view .modebar {display:flex;align-items:center}
+ #app .plan-view .modebar .tabs {display:flex;width:auto;min-width:0}
+ #app .plan-view .route-stops button {padding-inline:7px}
+ #app .plan-view .route-stops>li:not(:last-child)::after {min-width:9px}
+ #app .plan-view .view-options {z-index:20}
+ #app .plan-view .view-options[open]>summary,#app .plan-view .city-tools[open]>summary {color:var(--gold)}
+ #app .plan-view .plan-preview button:hover,#app .plan-view .itinerary-activity>button:hover {color:var(--gold);text-decoration:underline}
+ #app .plan-view .topbar .title-group {max-width:100%}
+ #app .plan-view .day-actions button:first-child,#app .plan-view .city-days-heading [data-action=add-day] {color:var(--gold)}
+}
+@media screen and (max-width:700px){
+ #app .plan-view .topbar {display:block;background-position:74% top}
+ #app .plan-view .topbar .header-actions {justify-content:space-between}
+}
+@media screen {
+ #app .plan-view .day-activities details.day-option {background:none;border:0;border-radius:0;border-bottom:1px solid #ffffff14;overflow:visible}
+ #app .plan-view .day-activities .day-option .option-summary {padding:0;gap:14px;min-height:54px}
+ #app .plan-view .day-option .activity-time {padding:0;min-width:57px;flex:0 0 57px;color:var(--gold);align-self:center;font-size:13px}
+ #app .plan-view .day-option .option-summary-main {position:relative;border-left:1px solid #445b70;padding:8px 0 8px 19px;align-self:stretch;align-content:center;justify-content:stretch}
+ #app .plan-view .day-option .option-summary-main::before {content:"";width:7px;height:7px;position:absolute;top:calc(50% - 4px);left:-4px;background:var(--city);border-radius:50%;box-shadow:0 0 0 3px #112137}
+ #app .plan-view .day-option .option-summary-main>strong {font-size:15px;font-weight:500}
+ #app .plan-view .day-option .option-summary-price {font:600 14px var(--font);font-variant-numeric:tabular-nums}
+ #app .plan-view .day-option .quick-edit {padding:3px;border:0;background:none;color:#bdcfe2;font-size:12px}
+ #app .plan-view .day-activities .day-option[open] {background:#172940}
+ #app .plan-view .plan-map-open .itinerary-rail {top:85px}
+}
+@media screen and (max-width:1099px) {
+ #app .shell.plan-view .topbar {background-image:linear-gradient(90deg,#112239dc,transparent 58%),url('route-horizon.svg');background-size:100% 100%,auto 100%;background-position:center,36% center}
+ #app .plan-view .plan-map-open .itinerary-rail {position:static}
+}
+@media screen and (max-width:700px){
+ #app .shell.plan-view .topbar {background-image:linear-gradient(90deg,#102137 0%,#102137be 44%,transparent 90%),url('route-horizon.svg');background-position:center,calc(100% + 104px) top;background-size:100% 100%,auto 95px}
+ #app .plan-view .trip-context {text-shadow:0 1px 4px #000,0 1px 3px #000}
+ #app .plan-view .day-activities .day-option .option-summary {display:grid;grid-template-columns:49px minmax(0,1fr) auto;gap:0 6px;padding:6px 0}
+ #app .plan-view .day-option .option-summary-main {grid-row:1/3;grid-column:2;padding-left:13px}
+ #app .plan-view .day-option .option-summary-main>strong {font-size:14px}
+ #app .plan-view .day-option .activity-time {min-width:0;grid-row:1/3;font-size:12px}
+ #app .plan-view .day-option .option-summary-price {grid-column:3;max-width:80px;overflow-wrap:anywhere;font-size:13px}
+ #app .plan-view .day-option .option-summary::after {display:none}
+ #app .plan-view .day-option .quick-edit {grid-column:3}
+ #app .plan-view .city-tools .plan-stop-actions {width:min(220px,72vw)}
+}
+@media screen and (min-width:701px) and (max-width:960px){
+ #app .shell.plan-view .topbar {background-position:center,calc(100% + 70px) top;background-size:100% 100%,auto 105px}
+ #app .plan-view .topbar .header-actions {display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+ #app .shell .sidebar .brand {font-size:26px}
+}
+@media screen and (max-width:360px){
+ #app .plan-view .plan-heading {display:grid;grid-template-columns:1fr auto;gap:0}
+ #app .plan-view .plan-heading h2 {grid-row:1;grid-column:1}
+ #app .plan-view .plan-layout-switch {grid-row:1/3;grid-column:2}
+ #app .plan-view .plan-heading>[data-action=collapse-cities] {padding:0;justify-self:start}
+ #app .plan-view .plan-stop-content>.city-days-heading {gap:6px;padding-right:85px}
+ #app .plan-view .city-days-heading h3 {font-size:10px;letter-spacing:.04em}
+ #app .plan-view .topbar .header-actions {display:grid;grid-template-columns:auto 1fr;gap:0 6px}
+ #app .plan-view .topbar [data-action=trip-summary] {max-width:none}
+}
