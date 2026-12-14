@@ -181,6 +181,30 @@ server.serve_forever()
         "Edinburgh Castle",
       ),
     );
+    // A route with more than three days must not strand the shortcuts at stop one.
+    await click(".sidebar-footer a");
+    await click("#new-trip-btn");
+    await fill("#trip-name", "Route test");
+    await click(".trip-setup summary");
+    await fill("#route-stops", "Dublin | 3\nEnnis | 2\nLondon | 4");
+    await fill("#route-start", "2027-08-30");
+    await btn("Create trip");
+    const panel = p.locator(".city-shortcuts");
+    await panel.getByText("Dublin", {exact:true}).waitFor();
+    assert.equal(await panel.locator("button").count(), 3);
+    await p.getByRole("button", {name:/Jump to Ennis/}).click();
+    await panel.getByText("Ennis", {exact:true}).waitFor();
+    assert.equal(await panel.locator("button").count(), 2);
+    assert.equal(await p.locator(".trip-line .current").getAttribute("data-route-node"),
+                 await panel.getAttribute("data-city"));
+    await p.selectOption('[name="jump-day"]', {index:9});
+    await panel.getByText("London", {exact:true}).waitFor();
+    assert.equal(await panel.locator("button").count(), 4);
+    await p.locator(".itinerary-day[open]").filter({hasText:"Day 09"}).waitFor();
+    await p.keyboard.press("Home");
+    await panel.getByText("Dublin", {exact:true}).waitFor();
+    await click(".trip-line");
+    await p.locator(".address-map").waitFor();
     assert.deepEqual(errors, []);
   } finally {
     server.kill();

@@ -208,11 +208,58 @@ function navSymbol(key){
  };
  return `<svg class="nav-symbol" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 }
+function routeHeader(stops){
+ if(!stops.length)return '';
+ // The line represents stop order, not geographic distance.
+ const n=stops.length;
+ const names=stops.map(st=>st.name||st.location);
+ const label=n===1?names[0]:names[0]+' → '+names.at(-1);
+ const points=stops.map((st,i)=>{
+  const x=n===1?150:12+i*276/(n-1);
+  return {id:st.id,x,y:24+12*Math.sin((x-12)*2*Math.PI/276)};
+ });
+ const line=Array.from({length:61},(_,i)=>{
+  const x=12+276*i/60;
+  return x+','+(24+12*Math.sin(i*Math.PI/30)).toFixed(1);
+ }).join(' ');
+ return `<button type="button" class="trip-line" data-action="view" data-view="map" aria-label="Open route map for ${attr(label)}">
+ <span>${text(label)}</span>
+ <svg viewBox="0 0 300 48" aria-hidden="true"><polyline fill="none" stroke="#879fbb" stroke-width="1.5" stroke-dasharray="4 4" points="${line}"/>
+ ${points.map(p=>`<circle data-route-node="${attr(p.id)}" cx="${p.x}" cy="${p.y}" r="${Math.max(1.5,Math.min(4,90/n))}" class="${p.id===routeStopId?'current':''}"/>`).join('')}</svg>
+ <small><span class="route-count">${n} ${n===1?'stop':'stops'} · </span>Open map ↗</small></button>`;
+}
+function stopShortcuts(stop,days){
+ const local=days.filter(d=>d.stopId===stop.id);
+ return `<h3>${text(stop.name)}</h3>
+ ${local.map(d=>{
+  const items=vals(S.activities).filter(a=>alive(a)&&a.scenarioId===sid&&a.dayId===d.id).sort(activityOrder);
+  const first=items[0]?.name||U.ideas[items[0]?.ideaId]?.name;
+  const title=d.title?.trim()||(first?first+(items.length>1?' +'+(items.length-1):''):'Open day');
+  const date=dayDate(d);
+  const label='Day '+(days.indexOf(d)+1)+(date?' · '+shortDate(date):'');
+  return optButton(`<strong>${text(label)}</strong>${title?`<span>${text(title)}</span>`:''}`,'jump',`data-id="${attr(d.id)}"`,'small quiet');
+ }).join('')||`<p class="muted">No days planned here yet.</p>${optButton('+ Day','add-day',`data-stop="${attr(stop.id)}"`)}`}`;
+}
 function planPreview(){
- const days=plannedDays();
- return `<div class="plan-preview"><h3>Day shortcuts</h3><strong>${days.length} ${days.length===1?'day':'days'} planned</strong>
- ${previewDays(days).map(d=>optButton(text([dayDate(d)?shortDate(dayDate(d)):'Day '+(days.indexOf(d)+1),S.stops[d.stopId]?.name].join(' · ')),'jump',`data-id="${attr(d.id)}"`,'small quiet')).join('')}
+ const days=plannedDays(),stops=C.stops(S,sid);
+ const stop=stops.find(st=>st.id===routeStopId)||stops[0];
+ if(!stop)return '';
+ return `<div class="plan-preview"><div class="city-shortcuts" data-city="${attr(stop.id)}">${stopShortcuts(stop,days)}</div>
+ ${days.length?select('Jump to any day','jump-day','',[['',days.length+' '+(days.length===1?'day':'days')+' planned'],...days.map((d,i)=>[d.id,['Day '+(i+1),dayDate(d)?shortDate(dayDate(d)):'',S.stops[d.stopId].name].filter(Boolean).join(' · ')])]):''}
  </div>`;
+}
+function syncStopShortcuts(id){
+ const panel=app.querySelector('.city-shortcuts');
+ if(!panel||panel.dataset.city===id)return;
+ panel.dataset.city=id;panel.scrollTop=0;
+ panel.innerHTML=stopShortcuts(S.stops[id],plannedDays());
+ for(const point of app.querySelectorAll('[data-route-node]'))point.classList.toggle('current',point.dataset.routeNode===id);
+}
+function jumpToDay(id){
+ if(!alive(S.days[id])||S.days[id].scenarioId!==sid)return;
+ if(planMapOpen&&matchMedia('(max-width:1099px)').matches){planMapOpen=false;mapOriginKey=mapFocusKey='';}
+ routeStopId=routeJumpId=S.days[id].stopId;
+ jump(id);
 }
 function dayCard(entry,initial){
  const d=entry.day,activities=entry.activities.slice().sort((a,b)=>activityOrder(a.activity,b.activity)),date=dayDate(d);
@@ -742,7 +789,7 @@ function routeStripHTML(){
 }
 function selectRouteStop(id,{reveal=false}={}){
  if(!C.stops(S,sid).some(st=>st.id===id))return;
- routeStopId=id;const strip=app.querySelector('.route-strip');if(!strip)return;
+ routeStopId=id;syncStopShortcuts(id);const strip=app.querySelector('.route-strip');if(!strip)return;
  for(const button of strip.querySelectorAll('[data-action="route-stop"]')){if(button.dataset.id===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');}
  if(reveal){const button=Array.from(strip.querySelectorAll('button')).find(button=>button.dataset.id===id);if(!button)return;const area=strip.getBoundingClientRect(),rect=button.getBoundingClientRect();let delta=0;if(rect.left<area.left+8)delta=rect.left-area.left-8;else if(rect.right>area.right-8)delta=rect.right-area.right+8;if(delta)strip.scrollBy({left:delta,behavior:'instant'});}
 }
@@ -750,7 +797,8 @@ function syncRouteFromScroll(){
  if(view!=='plan'||!S)return;const strip=app.querySelector('.route-strip');if(!strip)return;
  const nodes=Array.from(app.querySelectorAll('.plan-timeline > .stop'));if(!nodes.length)return;
  if(routeJumpId&&nodes.some(node=>node.dataset.stopId===routeJumpId)){selectRouteStop(routeJumpId,{reveal:true});return;}
- if(window.scrollY+innerHeight>=document.documentElement.scrollHeight-4){selectRouteStop(nodes[nodes.length-1].dataset.stopId,{reveal:true});return;}
+ if(window.scrollY>0&&window.scrollY+innerHeight>=document.documentElement.scrollHeight-4&&nodes.at(-1).getBoundingClientRect().bottom>0){selectRouteStop(nodes[nodes.length-1].dataset.stopId,{reveal:true});return;}
+ if(nodes.at(-1).getBoundingClientRect().bottom<=0)return;
  const line=Math.max(120,Math.min(innerHeight*.4,strip.getBoundingClientRect().bottom+40));
  let current=nodes[0];for(const node of nodes){if(node.getBoundingClientRect().top<=line)current=node;else break;}
  selectRouteStop(current.dataset.stopId,{reveal:true});
@@ -771,7 +819,7 @@ function render(){if(!S||!U)return;
  if(mapCity&&!C.stops(S,sid).some(st=>st.id===mapCity))resetMapScope();
  if(budgetTrial&&budgetTrial.sid!==sid)budgetTrial=null;const scroll=window.scrollY,routeLeft=app.querySelector('.route-strip')?.scrollLeft||0;
  for(const disclosure of app.querySelectorAll('[data-plan-disclosure]'))planDisclosures.set(disclosure.dataset.planDisclosure,disclosure.open);
- mapDrawEpoch++;if(mapInstance){mapInstance.stop();mapInstance.remove();mapInstance=null;}mapMarkers=new Map();const ss=C.stops(S,sid);document.title=S.meta.name+' · Furlong';const nav=[['plan','','Itinerary'],['ideas','','Saved Ideas'],['map','','Map'],['compare','','Compare'],['travel','','Travel'],...(prefs().tasksEnabled!==false?[['tasks','','Tasks']]:[]),['budget','','Budget'],['settings','','Settings']];const body=view==='plan'?planHTML():view==='ideas'?ideasHTML():view==='tasks'?tasksHTML():view==='compare'?compareHTML():view==='budget'?budgetHTML():view==='travel'?travelHTML():view==='map'?mapHTML():settingsHTML();app.innerHTML=`<div class="shell ${view==='plan'?'plan-view':''} density-${prefs().density||'compact'} ${prefs().showNotes===false?'hide-notes':''}"><aside class="sidebar"><a class="brand" href="/"><picture class="brand-mark"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.svg?v=1" type="image/svg+xml"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.png?v=1" type="image/png"><source srcset="/static/brand/bear-walking.svg?v=1" type="image/svg+xml"><img class="furlong-bear-mark" src="/static/brand/bear-walking.png?v=1" alt="" width="64" height="32" decoding="async"></picture><span class="wordmark">furlong<span>.</span></span></a><nav class="nav-stack" aria-label="Trip navigation">${nav.map(([id,icon,name])=>`<button data-action="view" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${navSymbol(id)}${name}</button>`).join('')}</nav><div class="mobile-account"><a class="button small" href="/">My Trips</a>${optButton('Sign out','logout','','small quiet')}</div><div class="sidebar-footer"><a href="/">← My Trips</a>${optButton('Sign out','logout','','small quiet')}</div></aside><main class="main" id="workspace" tabindex="-1"><header class="topbar"><div class="title-group"><div><h1>${text(S.meta.name)}</h1>${tripHeaderHTML()}</div></div><div class="header-actions"><span class="sync" data-sync role="status">Saved</span>${optButton('Undo','undo','','small quiet')}${view==='ideas'||(view==='plan'&&!ss.length)?'':optButton('+ Save an idea','add-idea','','primary small')}${view==='plan'?optButton('Preview trip summary','trip-summary','','small'):optButton('Settings','view','data-view="settings"','small')}</div></header>${!navigator.onLine?'<p class="offline-banner">Offline. Your downloaded plans remain available; edits and expenses will sync when you reconnect.</p>':''}<div class="modebar"><div class="tabs" aria-label="Itinerary alternatives">${scenarios().map((s,i)=>`<button style="--city:${colors[i%colors.length][0]}" class="${s.id===sid?'active':''}" aria-pressed="${s.id===sid}" data-action="scenario" data-id="${s.id}">${text(s.name)}${s.id===S.meta.activeScenario?'<span class="active-plan-label">Active</span>':''}</button>`).join('')}</div>${view==='plan'?`<details class="view-options"><summary>View options</summary><div class="segmented" role="group" aria-label="Workspace detail">${optButton('Compact','density','data-value="compact"',prefs().density!=='detailed'?'active':'')}${optButton('Detailed','density','data-value="detailed"',prefs().density==='detailed'?'active':'')}</div></details>`:''}</div>${view==='plan'?routeStripHTML():''}${body}</main></div>`;updateSync();wireView();if(view==='budget')wireBudget();window.scrollTo({top:scroll,behavior:'instant'});const route=app.querySelector('.route-strip');if(route){route.scrollLeft=routeLeft;requestAnimationFrame(syncRouteFromScroll);}if(view==='map'||(view==='plan'&&planMapOpen))drawMap();}
+ mapDrawEpoch++;if(mapInstance){mapInstance.stop();mapInstance.remove();mapInstance=null;}mapMarkers=new Map();const ss=C.stops(S,sid);if(!ss.some(st=>st.id===routeStopId))routeStopId=ss[0]?.id||'';document.title=S.meta.name+' · Furlong';const nav=[['plan','','Itinerary'],['ideas','','Saved Ideas'],['map','','Map'],['compare','','Compare'],['travel','','Travel'],...(prefs().tasksEnabled!==false?[['tasks','','Tasks']]:[]),['budget','','Budget'],['settings','','Settings']];const body=view==='plan'?planHTML():view==='ideas'?ideasHTML():view==='tasks'?tasksHTML():view==='compare'?compareHTML():view==='budget'?budgetHTML():view==='travel'?travelHTML():view==='map'?mapHTML():settingsHTML();app.innerHTML=`<div class="shell ${view==='plan'?'plan-view':''} density-${prefs().density||'compact'} ${prefs().showNotes===false?'hide-notes':''}"><aside class="sidebar"><a class="brand" href="/"><picture class="brand-mark"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.svg?v=1" type="image/svg+xml"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.png?v=1" type="image/png"><source srcset="/static/brand/bear-walking.svg?v=1" type="image/svg+xml"><img class="furlong-bear-mark" src="/static/brand/bear-walking.png?v=1" alt="" width="64" height="32" decoding="async"></picture><span class="wordmark">furlong<span>.</span></span></a><nav class="nav-stack" aria-label="Trip navigation">${nav.map(([id,icon,name])=>`<button data-action="view" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${navSymbol(id)}${name}</button>`).join('')}</nav><div class="mobile-account"><a class="button small" href="/">My Trips</a>${optButton('Sign out','logout','','small quiet')}</div><div class="sidebar-footer"><a href="/">← My Trips</a>${optButton('Sign out','logout','','small quiet')}</div></aside><main class="main" id="workspace" tabindex="-1"><header class="topbar"><div class="title-group"><div><h1>${text(S.meta.name)}</h1>${tripHeaderHTML()}</div></div>${view==='plan'?routeHeader(ss):''}<div class="header-actions"><span class="sync" data-sync role="status">Saved</span>${optButton('Undo','undo','','small quiet')}${view==='ideas'||(view==='plan'&&!ss.length)?'':optButton('+ Save an idea','add-idea','','primary small')}${view==='plan'?optButton('Preview trip summary','trip-summary','','small'):optButton('Settings','view','data-view="settings"','small')}</div></header>${!navigator.onLine?'<p class="offline-banner">Offline. Your downloaded plans remain available; edits and expenses will sync when you reconnect.</p>':''}<div class="modebar"><div class="tabs" aria-label="Itinerary alternatives">${scenarios().map((s,i)=>`<button style="--city:${colors[i%colors.length][0]}" class="${s.id===sid?'active':''}" aria-pressed="${s.id===sid}" data-action="scenario" data-id="${s.id}">${text(s.name)}${s.id===S.meta.activeScenario?'<span class="active-plan-label">Active</span>':''}</button>`).join('')}</div>${view==='plan'?`<details class="view-options"><summary>View options</summary><div class="segmented" role="group" aria-label="Workspace detail">${optButton('Compact','density','data-value="compact"',prefs().density!=='detailed'?'active':'')}${optButton('Detailed','density','data-value="detailed"',prefs().density==='detailed'?'active':'')}</div></details>`:''}</div>${view==='plan'?routeStripHTML():''}${body}</main></div>`;updateSync();wireView();if(view==='budget')wireBudget();window.scrollTo({top:scroll,behavior:'instant'});const route=app.querySelector('.route-strip');if(route){route.scrollLeft=routeLeft;requestAnimationFrame(syncRouteFromScroll);}if(view==='map'||(view==='plan'&&planMapOpen))drawMap();}
 function jump(id){view='plan';render();requestAnimationFrame(()=>{const target=document.getElementById('stop-'+id)||document.getElementById('group-'+id)||app.querySelector('[data-group-id="'+CSS.escape(id)+'"]')||document.getElementById('day-'+id)||document.getElementById('item-'+id);if(!target){if(id==='bookings'){view='budget';render();}return;}
  const city=target.matches('.stop')?target:target.closest('.stop');if(city){routeJumpId=city.dataset.stopId;selectRouteStop(routeJumpId,{reveal:true});}
  const direct=target.querySelector(':scope > details[data-plan-disclosure]');
@@ -1200,6 +1248,7 @@ if(a==='budget-edit-extra'){const i=Number(el.dataset.index),item=budgetTrial.ex
 if(a==='view'){if(el.dataset.view==='map')resetMapScope();if(el.dataset.view==='ideas')showUnused=false;setView(el.dataset.view);return;}
 if(a==='scenario'){sid=id;routeStopId='';routeJumpId='';resetMapScope();try{localStorage.setItem('furlong.lastScenario.'+tid,id);}catch(_){}render();return;}
 if(a==='jump'){
+ if(el.closest('.city-shortcuts')){jumpToDay(id);return;}
  if(planMapOpen&&matchMedia('(max-width:1099px)').matches){planMapOpen=false;mapOriginKey=mapFocusKey='';}
  jump(id);return;
 }
@@ -1362,7 +1411,13 @@ for(const event of ['wheel','touchstart'])window.addEventListener(event,()=>{rou
 window.addEventListener('pointerdown',event=>{if(event.target===document.documentElement||event.clientX>=document.documentElement.clientWidth)routeJumpId='';},{passive:true});
 window.addEventListener('keydown',event=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)&&!event.target.matches('input,textarea,select,[contenteditable=true]'))routeJumpId='';});
 window.addEventListener('scroll',()=>{if(!routeFrame)routeFrame=requestAnimationFrame(()=>{routeFrame=0;syncRouteFromScroll();});},{passive:true});
-app.addEventListener('click',event=>{const el=event.target.closest('[data-action]');if(el){event.preventDefault();dispatch(el).catch(e=>toast(e.message));}});
+app.addEventListener('click',event=>{
+ const summary=event.target.closest('.plan-stop-summary,.day-summary');
+ if(summary&&!event.target.closest('button')){
+  const city=summary.closest('[data-stop-id]');
+  if(city){routeJumpId=city.dataset.stopId;selectRouteStop(routeJumpId,{reveal:true});}
+ }
+ const el=event.target.closest('[data-action]');if(el){event.preventDefault();dispatch(el).catch(e=>toast(e.message));}});
 function describeTaskScope(form){
  if(!form)return;
  const scope=form.elements.scenarioId,submit=form.querySelector('button.primary');
@@ -1380,6 +1435,8 @@ function describeTaskScope(form){
  update();
 }
 function wireView(){
+ const jumpDay=app.querySelector('[name="jump-day"]');
+ if(jumpDay)jumpDay.onchange=()=>{if(jumpDay.value)jumpToDay(jumpDay.value);};
  describeTaskScope(document.querySelector('#quick-task'));
  for(const img of app.querySelectorAll('.research-cover img'))img.onerror=()=>{const cover=img.parentElement,type=cover.dataset.imageType;img.remove();cover.classList.replace('has-photo','no-photo');cover.insertAdjacentHTML('afterbegin',`<div class="research-placeholder">${categoryIcon(type)}<span>Photo unavailable</span></div>`);};
 const form=(id,fn)=>{const el=document.getElementById(id);if(el)el.onsubmit=e=>{e.preventDefault();Promise.resolve(fn(formValues(el))).catch(err=>toast(err.message));};};
@@ -1410,7 +1467,7 @@ for(const [id,key] of [['map-backups','mapBackups'],['map-unscheduled','mapUnsch
 let dragged=null;for(const stop of document.querySelectorAll('[data-stop-id]')){stop.addEventListener('dragstart',e=>{if(e.target.closest('button,input,textarea,select')&&!e.target.closest('.drag-handle')){e.preventDefault();return;}dragged=stop.dataset.stopId;stop.classList.add('dragging');e.dataTransfer.setData('text/plain',dragged);});stop.addEventListener('dragend',()=>stop.classList.remove('dragging'));stop.addEventListener('dragover',e=>{if(dragged)e.preventDefault();});stop.addEventListener('drop',e=>{e.preventDefault();if(dragged&&dragged!==stop.dataset.stopId){const index=C.stops(S,sid).findIndex(s=>s.id===stop.dataset.stopId);moveStop(dragged,index);}dragged=null;});}
 }
 async function loadRates(refresh=false){if(!navigator.onLine)return;try{const r=await requestAPI(`/api/planner/${tid}/rates?base=${S.meta.currency}${refresh?'&refresh=1':''}`);if(!r.ok)throw Error();rates=await r.json();rates.checkedOn=today();persist();}catch(_){if(!rates.base||rates.base!==S.meta.currency)rates={base:S.meta.currency,rates:{[S.meta.currency]:1},asOf:null};if(refresh)toast('Rates could not refresh. The last available values are retained.');}}
-async function downloadOffline(){if(!db){toast('Enable browser storage to download this trip.');return;}if(!('serviceWorker'in navigator)||!('caches'in window)){toast('Offline downloads are unavailable in this browser. Export a trip backup instead.');return;}if(!navigator.onLine){toast('Connect to download or update the offline copy.');return;}try{await flush();if(queue.length)throw Error('Resolve pending edits before updating the offline copy.');const registration=await navigator.serviceWorker.register('/planner-sw.js');await navigator.serviceWorker.ready;const worker=registration.active||registration.waiting||registration.installing,files=[...new Map([...vals(U.ideas).flatMap(i=>i.image?.url?.startsWith('/trip/'+tid+'/planner-files/')?[i.image]:[]),...vals(S.bookings).flatMap(b=>b.attachments||[]),...vals(S.options).flatMap(o=>[...(o.attachments||[]),...(o.parts||[]).flatMap(p=>p.attachments||[])])].map(f=>[f.id,f])).values()];const urls=[location.pathname,'/static/route-horizon.svg',...Array.from(document.querySelectorAll('link[rel=stylesheet]'),link=>link.href),...Array.from(document.querySelectorAll('script[src*="/static/planner"]'),script=>script.src),'/static/furlong-bear.svg','/static/brand/brand.css?v=1','/static/brand/review.css?v=1','/static/brand/bear-walking.svg?v=1','/static/brand/bear-walking.png?v=1','/static/brand/bear-head.svg?v=1','/static/brand/bear-head.png?v=1','/static/brand/bear-exploring.svg?v=1','/static/brand/bear-exploring.png?v=1',...files.map(f=>f.url)];await new Promise((resolve,reject)=>{const channel=new MessageChannel();const timeout=setTimeout(()=>reject(Error('Offline download timed out. Try again while connected.')),45000);channel.port1.onmessage=e=>{clearTimeout(timeout);e.data.ok?resolve():reject(Error(e.data.error||'Some files could not download.'));};worker.postMessage({type:'DOWNLOAD',userId:bundle.userId,tripId:tid,urls},[channel.port2]);});offlineReady=new Date().toLocaleString();await persist();toast('Trip and attached reservation files downloaded for offline use.');render();}catch(e){toast(e.message);}}
+async function downloadOffline(){if(!db){toast('Enable browser storage to download this trip.');return;}if(!('serviceWorker'in navigator)||!('caches'in window)){toast('Offline downloads are unavailable in this browser. Export a trip backup instead.');return;}if(!navigator.onLine){toast('Connect to download or update the offline copy.');return;}try{await flush();if(queue.length)throw Error('Resolve pending edits before updating the offline copy.');const registration=await navigator.serviceWorker.register('/planner-sw.js');await navigator.serviceWorker.ready;const worker=registration.active||registration.waiting||registration.installing,files=[...new Map([...vals(U.ideas).flatMap(i=>i.image?.url?.startsWith('/trip/'+tid+'/planner-files/')?[i.image]:[]),...vals(S.bookings).flatMap(b=>b.attachments||[]),...vals(S.options).flatMap(o=>[...(o.attachments||[]),...(o.parts||[]).flatMap(p=>p.attachments||[])])].map(f=>[f.id,f])).values()];const urls=[location.pathname,...Array.from(document.querySelectorAll('link[rel=stylesheet]'),link=>link.href),...Array.from(document.querySelectorAll('script[src*="/static/planner"]'),script=>script.src),'/static/furlong-bear.svg','/static/brand/brand.css?v=1','/static/brand/review.css?v=1','/static/brand/bear-walking.svg?v=1','/static/brand/bear-walking.png?v=1','/static/brand/bear-head.svg?v=1','/static/brand/bear-head.png?v=1','/static/brand/bear-exploring.svg?v=1','/static/brand/bear-exploring.png?v=1',...files.map(f=>f.url)];await new Promise((resolve,reject)=>{const channel=new MessageChannel();const timeout=setTimeout(()=>reject(Error('Offline download timed out. Try again while connected.')),45000);channel.port1.onmessage=e=>{clearTimeout(timeout);e.data.ok?resolve():reject(Error(e.data.error||'Some files could not download.'));};worker.postMessage({type:'DOWNLOAD',userId:bundle.userId,tripId:tid,urls},[channel.port2]);});offlineReady=new Date().toLocaleString();await persist();toast('Trip and attached reservation files downloaded for offline use.');render();}catch(e){toast(e.message);}}
 async function bootstrap(){try{try{db=await openDB();}catch(_){db=null;}
 let cached=null,currentUser=db&&await storeGet('currentUser');if(db&&currentUser)cached=await storeGet(currentUser+':'+tid);
 let data;try{const response=await fetch(`/api/planner/${tid}`,{headers:{'Accept':'application/json'},cache:'no-store'});if(!response.ok||response.redirected){const error=Error('Sign in to open this trip.');error.accessDenied=true;throw error;}data=await response.json();if(!data.state){const error=Error('Sign in to open this trip.');error.accessDenied=true;throw error;}if(db){await storePut('currentUser',data.userId);cached=await storeGet(data.userId+':'+tid);}queue=cached?.queue||[];undo=cached?.undo||[];rates=cached?.rates||rates;offlineReady=cached?.offlineReady||false;if(offlineReady&&('caches' in window)&&!(await caches.has('furlong-offline-v2-'+data.userId+'-'+tid)))offlineReady=false;integrate(data);}catch(error){if(error.accessDenied||!cached)throw error;bundle=cached;S=cached.state;U=cached.user;queue=cached.queue||[];undo=cached.undo||[];rates=cached.rates||rates;offlineReady=cached.offlineReady||false;syncError=navigator.onLine?'Connection unavailable. Working from the last local copy.':'';}

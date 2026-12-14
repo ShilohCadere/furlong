@@ -64,7 +64,7 @@
 .nav-symbol {flex:none}
 .shell .tabs button .active-plan-label {font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#f0cc8d;margin-left:9px}
 .shell.plan-view .main {margin:0 auto;padding:18px clamp(18px,2.3vw,40px) 60px}
-#app .shell.plan-view .topbar {background:#112239 url('route-horizon.svg') no-repeat 52% center/auto 100%;padding:22px 24px;border:0;border-radius:12px;min-height:132px;gap:14px}
+#app .shell.plan-view .topbar {background:#112239;padding:22px 24px;border:0;border-radius:12px;min-height:132px;gap:14px}
 .plan-view .title-group {max-width:52%;overflow-wrap:anywhere;text-shadow:0 2px 6px #0b1626}
 #app .plan-view .topbar h1 {font:400 clamp(32px,3.2vw,52px)/1.12 Georgia,serif;letter-spacing:-.035em;color:white}
 .plan-view .trip-context {color:#eef4fd;font-size:13px}
@@ -210,11 +210,9 @@
  #app .plan-view .plan-map-open .itinerary-rail {top:85px}
 }
 @media screen and (max-width:1099px) {
- #app .shell.plan-view .topbar {background-image:linear-gradient(90deg,#112239dc,transparent 58%),url('route-horizon.svg');background-size:100% 100%,auto 100%;background-position:center,36% center}
  #app .plan-view .plan-map-open .itinerary-rail {position:static}
 }
 @media screen and (max-width:700px){
- #app .shell.plan-view .topbar {background-image:linear-gradient(90deg,#102137 0%,#102137be 44%,transparent 90%),url('route-horizon.svg');background-position:center,calc(100% + 104px) top;background-size:100% 100%,auto 95px}
  #app .plan-view .trip-context {text-shadow:0 1px 4px #000,0 1px 3px #000}
  #app .plan-view .day-activities .day-option .option-summary {display:grid;grid-template-columns:49px minmax(0,1fr) auto;gap:0 6px;padding:6px 0}
  #app .plan-view .day-option .option-summary-main {grid-row:1/3;grid-column:2;padding-left:13px}
@@ -240,3 +238,33 @@
  #app .plan-view .topbar .header-actions {display:grid;grid-template-columns:auto 1fr;gap:0 6px}
  #app .plan-view .topbar [data-action=trip-summary] {max-width:none}
 }
+@media screen {
+ #app .plan-view .topbar:has(.trip-line){grid-template-columns:minmax(0,1fr) minmax(150px,30%) auto;gap:18px}
+ #app .plan-view .topbar .trip-line{display:grid;justify-items:center;gap:0;width:100%;min-width:0;border:none;background:none;box-shadow:none;color:var(--gold);padding:0}
+ .trip-line > span{font:500 16px Georgia,serif;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .trip-line small{color:#c3d2e4;font-size:12px}
+ .trip-line:hover small{text-decoration:underline;color:var(--gold)}
+ .trip-line svg{width:100%;max-height:48px;overflow:visible}
+ .trip-line circle{fill:#112239;stroke:#cee0ef;stroke-width:2}
+ .trip-line circle.current{fill:var(--gold);stroke:#ffda96;stroke-width:5}
+ #app .plan-view .plan-preview {display:block;min-width:0}
+ .plan-view .city-shortcuts h3 {font:24px Georgia,serif;color:var(--gold);text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
+ .plan-view .city-shortcuts {max-height:32vh;overflow:auto;scrollbar-width:thin}
+ #app .plan-view .city-shortcuts button {display:grid;width:100%;justify-items:start;justify-content:stretch;padding:10px 0;gap:3px;white-space:normal}
+ .city-shortcuts button span {color:#becde0;font-size:13px;overflow-wrap:anywhere}
+ .plan-preview label {display:grid;gap:6px;margin-top:14px;font-size:13px}
+ .plan-preview select {min-width:0;width:100%;max-width:100%}
+}
+@media screen and (max-width:1099px){
+ #app .shell.plan-view .topbar:has(.trip-line){display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,35%);gap:8px;min-height:0}
+ #app .plan-view .topbar .header-actions {grid-column:1/-1}
+ .trip-line > span{font-size:14px}
+}
+@media screen and (max-width:700px){
+ #app .shell.plan-view .topbar:has(.trip-line){grid-template-columns:minmax(0,1fr) 32%;gap:4px}
+ #app .plan-view .topbar .header-actions {margin-top:0}
+ .trip-line small{font-size:11px}
+ .trip-line > span{display:none}
+}
+@media print{.trip-line{display:none}}
+@media screen and (max-width:700px){.trip-line .route-count{display:none}}
