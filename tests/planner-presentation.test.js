@@ -134,3 +134,16 @@ test('missing pins do not produce fake distances, zero and dateline distances wo
  const u=user();delete u.ideas.i.lat;
  assert.equal(P.mapOverview(fixture(),u,'s',{city:'a'}).base.miles,null);
 });
+test('city overview excludes every other layer until a city or day is chosen',()=>{
+ const s=fixture(),u=user(),settings={citiesOnly:true,backups:true,unscheduled:true,away:true};
+ s.activities.a={id:'a',dayId:'d',scenarioId:'s',ideaId:'local'};
+ const original=structuredClone([s,u]);
+ assert.deepEqual(P.mapOverview(s,u,'s',settings).visible.map(p=>p.key),['stop:a']);
+ assert.deepEqual(P.mapOverview(s,u,'other',settings).visible.map(p=>p.key),['stop:b']);
+ for(const scope of [{city:'a'},{day:'d'}]){
+  const detail=P.mapOverview(s,u,'s',{...settings,...scope});
+  assert.equal(detail.base.key,'option:o');
+  assert.deepEqual(detail.visible.map(p=>p.key),['stop:a','option:o','activity:a']);
+ }
+ assert.deepEqual([s,u],original);
+});

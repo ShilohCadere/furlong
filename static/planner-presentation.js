@@ -114,7 +114,12 @@ function milesBetween(a,b){
   Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((a[1]-b[1])*rad/2)**2;
  return 3958.76*2*Math.asin(Math.sqrt(Math.min(1,h)));
 }
-function mapOverview(s,u,sid,{city='',day='',hotel='',backups=false,unscheduled=false,away=false}={}){
+function mapOverview(s,u,sid,{city='',day='',hotel='',backups=false,unscheduled=false,away=false,citiesOnly=false}={}){
+ if(citiesOnly&&!city&&!day){
+  const visible=C.stops(s,sid).map(st=>({kind:'stop',category:'city',key:'stop:'+st.id,id:st.id,stopId:st.id,
+   name:st.name,address:st.location||'',coordinates:coordinates(st)}));
+  return {visible,list:visible,hotels:[],farCount:0,citiesOnly:true};
+ }
  const stopId=day?s.days[day]?.stopId:city;
  const points=mapPoints(s,u,sid,{day,backups:true,unscheduled}).filter(p=>!stopId||p.stopId===stopId).map(p=>{
   const o=p.kind==='option'?s.options[p.id]:null;

@@ -493,13 +493,13 @@ function travelHTML(){
  <details class="travel-reservations" ${planDisclosure('travel-reservations',false)}><summary>Reservations & tickets</summary>${vals(S.bookings).filter(b=>!b.canceled).map(bookingCard).join('')||'<p>No confirmed reservations recorded.</p>'}</details>`;
 }
 let mapPinTarget=null;
-let mapCity='',mapHotel='',mapAway=false,mapFull=false,mapList=true;
+let mapAllPlaces=false,mapCity='',mapHotel='',mapAway=false,mapFull=false,mapList=true;
 function resetMapScope(){
- mapCity=mapDay=mapHotel=mapFocusKey='';mapAway=false;mapPinTarget=null;
+ mapAllPlaces=false;mapCity=mapDay=mapHotel=mapFocusKey='';mapAway=false;mapPinTarget=null;
 }
 function mapModel(){
  const main=view==='map';
- return P.mapOverview(S,U,sid,{city:main?mapCity:'',day:main?mapDay:'',hotel:main?mapHotel:'',
+ return P.mapOverview(S,U,sid,{citiesOnly:main&&!mapAllPlaces,city:main?mapCity:'',day:main?mapDay:'',hotel:main?mapHotel:'',
   away:mapAway,backups:prefs().mapBackups||(!main&&mapFocusKey.startsWith('option:')),unscheduled:prefs().mapUnscheduled});
 }
 function visibleMapPoints(){return mapModel().visible;}
@@ -526,7 +526,7 @@ function mapRow(p,base){
  ${optButton(p.coordinates?'Adjust map pin':'Add address or locate','map-address',`data-key="${attr(p.key)}"`,p.coordinates?'small quiet mapped-edit':'small quiet')}</div>`;
 }
 function mapPanelHTML(inline=false){
- const {visible,base,farCount,stopId}=mapModel(),count=visible.filter(p=>p.coordinates).length;
+ const {visible,base,farCount,stopId,citiesOnly}=mapModel(),count=visible.filter(p=>p.coordinates).length;
  const groups=[['Distance reference',p=>p===base],['Attractions',p=>p.category==='sight'],['Stays',p=>p.category==='stay'&&p!==base],['Transport',p=>p.category==='travel'],['Destinations',p=>p.category==='city'],['Day trips · over 15 mi',p=>p.far]];
  const rows=groups.map(([label,test],index)=>{
   const subset=visible.filter(p=>test(p)&&(index===5||!p.far));
@@ -537,11 +537,11 @@ function mapPanelHTML(inline=false){
  ${!inline?optButton(mapList?'Hide list':'Show list','map-list',`aria-expanded="${mapList}"`)+optButton(mapFull?'Exit full screen':'Full screen','map-full'):''}
  ${optButton('Close map','close-map','aria-label="Close itinerary map"','small quiet')}</div>
  <div id="journey-map" class="map-canvas" aria-label="Map of itinerary locations"></div>
- <div class="map-locations"><p class="map-selection" id="map-selection" role="status">${mapPinTarget?'Click the map to place the pin.':base?.coordinates?'Straight-line distances from the reference stay.':base?'Locate this stay to measure distances.':'Select a place to zoom in.'}</p>
+ <div class="map-locations"><p class="map-selection" id="map-selection" role="status">${mapPinTarget?'Click the map to place the pin.':base?.coordinates?'Straight-line distances from the reference stay.':base?'Locate this stay to measure distances.':citiesOnly?'Choose a city to see stays and activities.':'Select a place to zoom in.'}</p>
  ${mapPinTarget?optButton('Cancel pin placement','cancel-map-pin'):''}
  <div class="map-points" aria-label="Locations">${rows||'<p>No locations in this view.</p>'}</div></div>
  <p id="map-tile-status" class="map-notice" role="status" hidden>Map tiles could not load. Your location list is still available.</p>
- <div class="map-legend">${mapSymbol('stay')} Stay ${mapSymbol('sight')} Attraction ${mapSymbol('travel')} Transport
+ <div class="map-legend">${citiesOnly?'Select a city for details':mapSymbol('stay')+' Stay '+mapSymbol('sight')+' Attraction '+mapSymbol('travel')+' Transport'}
  ${base?.coordinates?'<span>Rings at ½ and 1 mile · straight-line distances</span>':stopId?'':'<span>Lines show stop order</span>'}
  ${farCount&&!mapAway?`<span>${farCount} distant locations hidden</span>`:''}</div></section>`;
 }
@@ -555,7 +555,7 @@ function openMapAddress(key){
  };
 }
 function mapHTML(){
- const stops=C.stops(S,sid),{hotels,base,farCount,stopId}=mapModel();
+ const stops=C.stops(S,sid),{hotels,base,farCount,stopId,citiesOnly}=mapModel();
  const days=vals(S.days).filter(d=>alive(d)&&d.scenarioId===sid&&(!mapCity||d.stopId===mapCity)).sort((a,b)=>(dayDate(a)||'').localeCompare(dayDate(b)||''));
  return `<div class="map-workbench ${mapFull?'map-expanded':''}">
  <div class="map-controls">
@@ -563,12 +563,18 @@ function mapHTML(){
  ${select('Day','map-day',mapDay,[['','All days'],...days.map(d=>[d.id,(dayDate(d)?shortDate(dayDate(d)):'Day '+(Number(d.position)+1))+' · '+(S.stops[d.stopId]?.name||d.title)])])}
  ${hotels.length?select('Measure from','map-hotel',base?.key||'',[...(!base?[['','Choose a stay']]:[]),...hotels.map(p=>[p.key,p.name+(p.alternative?' · alternative':' · selected')+(!p.coordinates?' · unmapped':'')])]):''}
  ${farCount?`<label><input id="map-away" type="checkbox" ${mapAway?'checked':''}> Day trips (${farCount} over 15 mi)</label>`:''}
- <label><input id="map-backups" type="checkbox" ${prefs().mapBackups?'checked':''}> Alternatives</label>
- ${!stopId?`<label><input id="map-unscheduled" type="checkbox" ${prefs().mapUnscheduled?'checked':''}> Unscheduled ideas</label>`:''}
+ ${citiesOnly?optButton('Show all places','map-all') :optButton('← All cities','map-overview')}
+ ${!citiesOnly?`<label><input id="map-backups" type="checkbox" ${prefs().mapBackups?'checked':''}> Alternatives</label>`:''}
+ ${!stopId&&!citiesOnly?`<label><input id="map-unscheduled" type="checkbox" ${prefs().mapUnscheduled?'checked':''}> Unscheduled ideas</label>`:''}
  </div>${mapPanelHTML()}</div>`;
 }
-function selectMapPoint(key,{pan=true}={}){
+function openCityMap(id){
+ if(mapPinTarget)return;
+ resetMapScope();mapCity=id;render();
+}
+function selectMapPoint(key,{pan=true,fromUser=false}={}){
  const points=visibleMapPoints(),point=points.find(point=>point.key===key);if(!point)return;
+ if(fromUser&&view==='map'&&!mapCity&&point.kind==='stop'){openCityMap(point.id);return;}
  mapFocusKey=key;
  for(const node of app.querySelectorAll('[data-map-key]')){const active=node.dataset.mapKey===key;node.classList.toggle('map-selected',active);if(active&&node.closest('.workspace-body')){for(let parent=node.parentElement;parent&&parent!==app;parent=parent.parentElement){if(parent.matches('details[data-plan-disclosure]'))parent.open=true;}if(node.classList.contains('stop')){const disclosure=node.querySelector(':scope > details');if(disclosure)disclosure.open=true;}}if(node.hasAttribute('data-map-select'))node.setAttribute('aria-pressed',String(active));}
  for(const [id,marker] of mapMarkers)marker.getElement()?.classList.toggle('geo-current',id===key);
@@ -605,18 +611,24 @@ async function drawMap(){
   for(const point of points){if(!point.coordinates)continue;coords.push(point.coordinates);
    const popup=document.createElement('div');const heading=document.createElement('strong');heading.textContent=point.name;popup.append(heading);
    const open=document.createElement('button');open.type='button';open.textContent=point.kind==='stop'?'Open itinerary stop':'Open details';open.onclick=()=>{if(point.kind==='stop')jump(point.id);else if(point.kind==='activity')openActivity(point.id);else if(point.kind==='option')openOption(point.id);else openIdea(point.id);};popup.append(open);
-   if(view==='map'&&point.kind==='stop'&&!mapCity){
-    const zoom=document.createElement('button');zoom.type='button';zoom.textContent='View city';
-    zoom.onclick=()=>{resetMapScope();mapCity=point.id;render();};popup.prepend(zoom);
-   }
+   const drillDown=view==='map'&&point.kind==='stop'&&!mapCity&&!mapPinTarget;
    const distance=mapDistance(point,base);
    const address=document.createElement('p');address.textContent=point.address;popup.insertBefore(address,open);
    if(distance){const detail=document.createElement('small');detail.innerHTML=distance+' straight line from '+text(base.name);popup.insertBefore(detail,open);}
    const icon=L.divIcon({className:'geo-pin',iconSize:[28,28],popupAnchor:[0,-13],html:mapSymbol(point.category)});
-   const marker=L.marker(point.coordinates,{icon,title:point.name,zIndexOffset:point===base?900:point.kind==='stop'?-500:0}).addTo(mapInstance).bindPopup(popup);
-   marker.on('click',()=>selectMapPoint(point.key,{pan:false}));mapMarkers.set(point.key,marker);
-   marker.bindTooltip(text(point.name),{permanent:true,direction:'right',offset:[12,0],className:'geo-label'});
-   marker.getElement().setAttribute('aria-label','Locate '+point.name+' on map');
+   const marker=L.marker(point.coordinates,{icon,title:point.name,zIndexOffset:point===base?900:point.kind==='stop'?-500:0}).addTo(mapInstance);
+   if(!drillDown)marker.bindPopup(popup);
+   marker.on('click',()=>selectMapPoint(point.key,{pan:false,fromUser:true}));mapMarkers.set(point.key,marker);
+   marker.bindTooltip(text(point.name),{interactive:drillDown,permanent:true,direction:'right',offset:[12,0],className:'geo-label'});
+   marker.getElement().setAttribute('aria-label',drillDown?'View '+point.name+' details':'Locate '+point.name+' on map');
+   if(drillDown){
+    marker.getElement().addEventListener('keydown',e=>{
+     if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openCityMap(point.id);}
+    });
+    const label=marker.getTooltip().getElement();
+    label.style.cursor='pointer';
+    L.DomEvent.on(label,'click',e=>{L.DomEvent.stop(e);openCityMap(point.id);});
+   }
   }
   function layoutLabels(){
    if(!el.isConnected)return;
@@ -1063,11 +1075,12 @@ if(a==='budget-apply'){applyBudgetTrial();return;}
 if(a==='budget-discard'){budgetTrial=null;render();return;}
 if(a==='budget-remove-extra'){budgetTrial.extras.splice(Number(el.dataset.index),1);render();return;}
 if(a==='budget-edit-extra'){const i=Number(el.dataset.index),item=budgetTrial.extras[i];if(!item)return;simpleForm('Edit what-if',field('Description','name',item.name,'text','required')+field('Difference','amount',item.amount,'number','required'),d=>{budgetTrial.extras[i]={name:d.name,amount:Number(d.amount)};editor.close();render();});return;}
-if(a==='view'){if(el.dataset.view==='ideas')showUnused=false;setView(el.dataset.view);return;}
+if(a==='view'){if(el.dataset.view==='map')resetMapScope();if(el.dataset.view==='ideas')showUnused=false;setView(el.dataset.view);return;}
 if(a==='scenario'){sid=id;routeStopId='';routeJumpId='';resetMapScope();try{localStorage.setItem('furlong.lastScenario.'+tid,id);}catch(_){}render();return;}
 if(a==='jump'){jump(id);return;}
 if(a==='route-stop'){goToRouteStop(id);return;}
 if(a==='plan-layout'){planMapOpen=el.dataset.layout==='map';if(!planMapOpen){mapFocusKey='';mapOriginKey='';}render();return;}
+if(a==='map-overview'||a==='map-all'){resetMapScope();mapAllPlaces=a==='map-all';render();return;}
 if(a==='map-full'||a==='map-list'){
  const full=a==='map-full';
  if(full)mapFull=!mapFull;else mapList=!mapList;
@@ -1080,7 +1093,7 @@ if(a==='map-full'||a==='map-list'){
 if(a==='close-map'){closeItineraryMap();return;}
 if(a==='collapse-cities'){for(const node of app.querySelectorAll('.plan-timeline > .stop > details,.plan-timeline > .transfer > details')){node.open=false;planDisclosures.set(node.dataset.planDisclosure,false);}return;}
 if(a==='map-focus'){focusOnMap(el.dataset.key);return;}
-if(a==='map-select'){selectMapPoint(el.dataset.key);return;}
+if(a==='map-select'){selectMapPoint(el.dataset.key,{fromUser:true});return;}
 if(a==='map-address'){openMapAddress(el.dataset.key);return;}
 if(a==='cancel-map-pin'){mapPinTarget=null;render();return;}
 if(a==='density'){editEntity('preferences','display',{density:el.dataset.value},'user','Change view density');render();return;}
