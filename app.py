@@ -271,7 +271,7 @@ def reject_stale_account_sessions():
 
 @app.before_request
 def require_login():
-    if request.endpoint in ("login","register","static","verify_email","forgot_password","reset_password","resend_verification") or request.endpoint is None:
+    if request.endpoint in ("login","register","static","verify_email","forgot_password","reset_password","resend_verification","visitor_event") or request.endpoint is None:
         return
     if not session.get("user_id"):
         return redirect(url_for("login"))
