@@ -239,14 +239,6 @@
  #app .plan-view .topbar [data-action=trip-summary] {max-width:none}
 }
 @media screen {
- #app .plan-view .topbar:has(.trip-line){grid-template-columns:minmax(0,1fr) minmax(150px,30%) auto;gap:18px}
- #app .plan-view .topbar .trip-line{display:grid;justify-items:center;gap:0;width:100%;min-width:0;border:none;background:none;box-shadow:none;color:var(--gold);padding:0}
- .trip-line > span{font:500 16px Georgia,serif;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
- .trip-line small{color:#c3d2e4;font-size:12px}
- .trip-line:hover small{text-decoration:underline;color:var(--gold)}
- .trip-line svg{width:100%;max-height:48px;overflow:visible}
- .trip-line circle{fill:#112239;stroke:#cee0ef;stroke-width:2}
- .trip-line circle.current{fill:var(--gold);stroke:#ffda96;stroke-width:5}
  #app .plan-view .plan-preview {display:block;min-width:0}
  .plan-view .city-shortcuts h3 {font:24px Georgia,serif;color:var(--gold);text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
  .plan-view .city-shortcuts {max-height:32vh;overflow:auto;scrollbar-width:thin}
@@ -255,16 +247,49 @@
  .plan-preview label {display:grid;gap:6px;margin-top:14px;font-size:13px}
  .plan-preview select {min-width:0;width:100%;max-width:100%}
 }
+/* Arctic panorama, with an unobstructed central band for the walking bear. */
+@media screen {
+ #app .shell.plan-view .topbar {
+  position:relative;isolation:isolate;overflow:hidden;
+  background:#021e35;min-height:148px;padding:14px 24px;
+  grid-template-columns:minmax(0,1fr) auto;
+ }
+ #app .shell.plan-view .topbar::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:url("brand/polar-horizon.webp") no-repeat center 53% / auto 158%;
+  mask-image:linear-gradient(90deg,transparent 17%,black 37% 65%,transparent 83%);
+ }
+ #app .plan-view .topbar .title-group {max-width:46%}
+ #app .plan-view .topbar .trip-map-link {
+  display:inline-flex;align-items:center;gap:7px;margin:3px 0 0;
+  background:transparent;border:0;padding:0;color:#f7d399;box-shadow:none;
+ }
+ #app .plan-view .trip-map-link:hover {text-decoration:underline}
+ #app .plan-view .topbar .header-actions {background:#051a2ec9}
+}
 @media screen and (max-width:1099px){
- #app .shell.plan-view .topbar:has(.trip-line){display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,35%);gap:8px;min-height:0}
- #app .plan-view .topbar .header-actions {grid-column:1/-1}
- .trip-line > span{font-size:14px}
+ #app .shell.plan-view .topbar{display:grid;grid-template-columns:1fr;gap:0;padding:10px 16px}
+ #app .shell.plan-view .topbar::before {
+  background-size:auto 176px;background-position:calc(100% + 76px) 40%;
+  mask-image:linear-gradient(90deg,transparent 36%,black 62%);
+ }
+ #app .plan-view .topbar .title-group{max-width:56%}
+ #app .plan-view .topbar .header-actions{grid-column:1;display:flex;justify-content:flex-start;gap:12px;width:fit-content}
 }
-@media screen and (max-width:700px){
- #app .shell.plan-view .topbar:has(.trip-line){grid-template-columns:minmax(0,1fr) 32%;gap:4px}
- #app .plan-view .topbar .header-actions {margin-top:0}
- .trip-line small{font-size:11px}
- .trip-line > span{display:none}
+@media screen and (max-width:700px) {
+ #app .shell.plan-view .topbar{padding:12px 12px 7px}
+ #app .shell.plan-view .topbar::before {
+  background-size:auto 128px;background-position:calc(100% + 92px) top;
+  mask-image:linear-gradient(90deg,transparent 35%,black 57%);
+ }
+ #app .plan-view .topbar .title-group{max-width:54%}
+ #app .plan-view .topbar h1{font-size:26px}
+ #app .plan-view .topbar .trip-context {display:grid;gap:1px;font-size:11px}
+ #app .plan-view .topbar .trip-context li {padding:0;border:0}
+ #app .plan-view .topbar .trip-map-link{min-height:40px}
+ #app .plan-view .topbar .header-actions {width:100%;margin:0;justify-content:space-between;gap:2px;background:#021e35}
 }
-@media print{.trip-line{display:none}}
-@media screen and (max-width:700px){.trip-line .route-count{display:none}}
+@media screen and (max-width:360px){
+ #app .plan-view .topbar .header-actions{display:grid}
+ #app .shell.plan-view .topbar::before {background-size:auto 110px;background-position:calc(100% + 78px) 6px}
+}

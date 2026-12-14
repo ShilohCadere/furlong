@@ -195,7 +195,7 @@ server.serve_forever()
     await p.getByRole("button", {name:/Jump to Ennis/}).click();
     await panel.getByText("Ennis", {exact:true}).waitFor();
     assert.equal(await panel.locator("button").count(), 2);
-    assert.equal(await p.locator(".trip-line .current").getAttribute("data-route-node"),
+    assert.equal(await p.locator("[data-action=route-stop][aria-current=location]").getAttribute("data-id"),
                  await panel.getAttribute("data-city"));
     await p.selectOption('[name="jump-day"]', {index:9});
     await panel.getByText("London", {exact:true}).waitFor();
@@ -203,7 +203,7 @@ server.serve_forever()
     await p.locator(".itinerary-day[open]").filter({hasText:"Day 09"}).waitFor();
     await p.keyboard.press("Home");
     await panel.getByText("Dublin", {exact:true}).waitFor();
-    await click(".trip-line");
+    await click(".trip-map-link");
     await p.locator(".address-map").waitFor();
     assert.deepEqual(errors, []);
   } finally {
