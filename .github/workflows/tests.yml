@@ -1,6 +1,8 @@
 name: Python regression tests
 on:
   workflow_dispatch:
+  push:
+    branches: ['feature/saved-options-panel']
 
 permissions:
   contents: read
