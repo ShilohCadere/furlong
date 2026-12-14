@@ -108,3 +108,29 @@ test('route strip leaves unknown dates and nights unknown rather than inventing 
  s.stops.a.startDate='';assert.equal(P.routeStops(s,'s')[0].start,null);
  s.stops.a.startDate='2027-02-31';assert.equal(P.routeStops(s,'s')[0].start,null);
 });
+test('city map compares stays without changing the trip or pulling in other scenarios',()=>{
+ const s=fixture(),u=user();
+ s.options.alt={...s.options.o,id:'alt',ideaId:'local'};
+ s.activities.far={id:'far',scenarioId:'s',dayId:'d',ideaId:'far'};
+ u.ideas.far={id:'far',name:'Tour',lat:56.8,lng:-5};
+ const before=structuredClone([s,u]);
+ const city=P.mapOverview(s,u,'s',{city:'a'});
+ assert.equal(city.base.key,'option:o');
+ assert.equal(city.hotels.length,2);
+ assert.equal(city.farCount,1);
+ assert.deepEqual(city.visible.map(p=>p.key),['stop:a','option:o']);
+ const alt=P.mapOverview(s,u,'s',{day:'d',hotel:'option:alt',away:true});
+ assert.equal(alt.base.name,'Museum');
+ assert.ok(alt.visible.find(p=>p.id==='far').miles>50);
+ assert.ok(alt.visible.every(p=>p.stopId==='a'));
+ assert.deepEqual([s,u],before);
+ assert.equal(P.mapOverview(s,u,'other',{city:'a'}).visible.length,0);
+ assert.equal(P.mapOverview(s,u,'s').farCount,0);
+});
+test('missing pins do not produce fake distances, zero and dateline distances work',()=>{
+ assert.equal(P.milesBetween(null,[0,0]),null);
+ assert.equal(P.milesBetween([0,0],[0,0]),0);
+ assert.ok(Math.abs(P.milesBetween([0,179.5],[0,-179.5])-69.09)<.02);
+ const u=user();delete u.ideas.i.lat;
+ assert.equal(P.mapOverview(fixture(),u,'s',{city:'a'}).base.miles,null);
+});

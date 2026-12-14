@@ -107,6 +107,33 @@ function mapPoints(s,u,sid,{day='',backups=false,unscheduled=false}={}){
  if(unscheduled&&!day)for(const idea of values(u.ideas).filter(i=>live(i)&&i.originTripId===s.meta.tripId&&!linked.has(i.id)))push('idea',idea,idea.name,idea,null,{status:'Unscheduled'});
  return points;
 }
+function milesBetween(a,b){
+ if(!a||!b)return null;
+ const rad=Math.PI/180;
+ const h=Math.sin((a[0]-b[0])*rad/2)**2+
+  Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin((a[1]-b[1])*rad/2)**2;
+ return 3958.76*2*Math.asin(Math.sqrt(Math.min(1,h)));
+}
+function mapOverview(s,u,sid,{city='',day='',hotel='',backups=false,unscheduled=false,away=false}={}){
+ const stopId=day?s.days[day]?.stopId:city;
+ const points=mapPoints(s,u,sid,{day,backups:true,unscheduled}).filter(p=>!stopId||p.stopId===stopId).map(p=>{
+  const o=p.kind==='option'?s.options[p.id]:null;
+  const type=o?.type||u.ideas[p.ideaId]?.type;
+  const category=p.kind==='stop'?'city':['castle','hotel','accommodation'].includes(type)?'stay':
+   ['flight','transport','train','car','transfer'].includes(type)?'travel':'sight';
+  return {...p,category,alternative:!!o&&s.groups[o.groupId]?.selectedId!==o.id};
+ });
+ const hotels=stopId?points.filter(p=>p.category==='stay'&&p.kind==='option'):[];
+ const base=hotels.find(p=>p.key===hotel)||hotels.find(p=>!p.alternative&&p.coordinates)||hotels.find(p=>!p.alternative);
+ const center=stopId&&(points.find(p=>p.kind==='stop')?.coordinates||base?.coordinates);
+ const list=points.filter(p=>backups||!p.alternative||p===base);
+ for(const p of list){
+  p.miles=milesBetween(base?.coordinates,p.coordinates);
+  p.far=!!center&&p!==base&&p.category!=='city'&&milesBetween(center,p.coordinates)>15;
+ }
+ const visible=list.filter(p=>away||!p.far);
+ return {base,hotels,list,visible,stopId,farCount:list.filter(p=>p.far).length};
+}
 function itineraryDayDate(s,day){return day.date||(validDate(s.stops[day.stopId]?.startDate)?C.datePlus(s.stops[day.stopId].startDate,Number(day.position||0)):null);}
 function stopItinerary(s,sid,stopId){
  const stop=s.stops[stopId];if(!live(stop)||stop.scenarioId!==sid)return {days:[],stays:[],unscheduled:[]};
@@ -174,5 +201,5 @@ function lodgingForNight(s,option,date){
  if(!validDate(start)||!validDate(end)||date<start||date>=end)return null;
  return {start,end,night:C.dayNumber(date)-C.dayNumber(start)+1,nights:C.dayNumber(end)-C.dayNumber(start)};
 }
-return {travelDurations,stopChanges,budgetCategories,lodgingForNight,routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints};
+return {travelDurations,stopChanges,budgetCategories,lodgingForNight,routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints,mapOverview,milesBetween};
 });
