@@ -1,0 +1,176 @@
+// Run from the repo root with Node, Playwright Chromium and the Python app dependencies.
+// No production credentials or existing trips are used.
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const { createInterface } = require("node:readline");
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const serve = `
+import os
+from werkzeug.serving import make_server
+os.environ['FURLONG_SECRET_KEY'] = 'isolated-smoke-test'
+import app
+app.email_configured = lambda: False
+server = make_server('127.0.0.1', 0, app.app, threaded=True)
+print(server.server_port, flush=True)
+server.serve_forever()
+`;
+(async () => {
+  const directory = require("node:fs").mkdtempSync(
+    require("node:path").join(require("node:os").tmpdir(), "furlong-ux-"),
+  );
+  const server = spawn(process.env.PYTHON || "python", ["-c", serve], {
+    env: { ...process.env, FURLONG_DATA_DIR: directory },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  let browser;
+  try {
+    const port = await Promise.race([
+      once(createInterface({ input: server.stdout }), "line").then(([line]) =>
+        Number(line),
+      ),
+      once(server, "exit").then(() => {
+        throw Error("Test server failed to start");
+      }),
+    ]);
+    assert(Number.isInteger(port));
+    browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH || undefined,
+    });
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+
+    const click = (s) => p.locator(s).first().click(),
+      act = (a) => click('[data-action="' + a + '"]'),
+      fill = (s, v) => p.fill(s, v),
+      btn = (name) =>
+        p.getByRole("button", { name, exact: true }).first().click();
+    const user = "case_" + Date.now(),
+      pass = "test_UX_1234",
+      url = "http://127.0.0.1:" + port;
+    await p.goto(url + "/register", { waitUntil: "domcontentloaded" });
+    await fill("[name=username]", user);
+    await fill("[name=email]", user + "@example.test");
+    await fill("[name=password]", pass);
+    await click("form button");
+    await click("#empty-new-trip-btn");
+    await fill("#trip-name", "Scotland");
+    await btn("Create trip");
+    await act("add-idea");
+    await fill("#new-idea [name=name]", "Edinburgh Castle");
+    await click("#new-idea button.primary");
+    await act("add-stop");
+    await fill("#stop-form [name=name]", "Edinburgh");
+    await fill("#stop-form [name=notes]", "PRIVATE_CHECK");
+    await click("#stop-form button.primary");
+    await act("add-day");
+    await click("#day-form button.primary");
+    await act("day-idea");
+    await p.selectOption("#simple-form select", { index: 1 });
+    await click("#simple-form button.primary");
+    await click("#activity-form button.primary");
+    await p.waitForSelector(".itinerary-day");
+    await p.getByText("Saved", { exact: true }).first().waitFor();
+    console.log(
+      "day saved",
+      await p.locator(".plan-preview").innerText(),
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    );
+    await act("day");
+    await act("archive-day");
+    await p
+      .getByText(/0 days planned/)
+      .first()
+      .waitFor();
+    await act("undo");
+    await p.waitForSelector(".itinerary-day");
+    await act("trip-summary");
+    const frame = p.frameLocator("#summary-frame");
+    await frame
+      .getByText(/Edinburgh Castle/)
+      .first()
+      .waitFor();
+    let str = await frame.locator("body").innerText();
+    console.log(str);
+    assert(!/PRIVATE_CHECK|Group estimate/.test(str));
+    await click("#summary-costs");
+    await frame.getByText(/Group estimate/).waitFor();
+    await click("[data-close-editor]");
+    await click("nav [data-view=ideas]");
+    await fill("#idea-search", "zzzznothing");
+    await act("clear-ideas");
+    await p.getByText("Edinburgh Castle", { exact: true }).first().waitFor();
+    await click("nav [data-view=budget]");
+    await act("budget-start");
+    await fill("#budget-food-input", "19990.38");
+    let budget = await p.locator("#budget-summary").innerText();
+    console.log("Budget check", budget.replaceAll("\n", " "));
+    assert(budget.includes("19,990.38") && budget.includes("9.62"));
+    await act("budget-discard");
+    assert(
+      !(await p.locator("#budget-summary").innerText()).includes("19,990.38"),
+    );
+    await p.setViewportSize({ width: 1366, height: 850 });
+    await click("nav [data-view=compare]");
+    await act("duplicate-scenario");
+    await act("duplicate-scenario");
+    await act("trip-summary");
+    await p.selectOption("[name=summary-route]", "*");
+    await frame.locator("h2").nth(2).waitFor();
+    assert.equal(await frame.locator("h2").count(), 3);
+    assert(
+      !(await frame.locator("body").innerText()).includes("Group estimate"),
+    );
+    console.log("3 summaries OK");
+    await click("[data-close-editor]");
+    for (const key of [
+      "ideas",
+      "compare",
+      "tasks",
+      "budget",
+      "travel",
+      "settings",
+    ])
+      await click('nav [data-view="' + key + '"]');
+    await p.getByText("Offline & backups", { exact: true }).first().click();
+    await act("download-offline");
+    await p
+      .getByText("Ready offline", { exact: true })
+      .waitFor({ timeout: 5000 });
+    await ctx.setOffline(true);
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.waitForSelector(".itinerary-day");
+    console.log("offline OK");
+    await ctx.setOffline(false);
+    await p.reload();
+    await p.waitForSelector(".itinerary-day");
+    await p.setViewportSize({ width: 1300, height: 900 });
+    await click(".sidebar-footer [data-action=logout]");
+    await p.waitForURL("**/login");
+    await fill("[name=username]", user);
+    await fill("[name=password]", pass);
+    await click("form button");
+    await click('a[href$="/plan"]');
+    await p.waitForSelector(".itinerary-day");
+    console.log(
+      "fresh login",
+      await p.locator(".itinerary-day").first().innerText(),
+    );
+    assert(
+      (await p.locator(".itinerary-day").first().innerText()).includes(
+        "Edinburgh Castle",
+      ),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    server.kill();
+    await browser?.close();
+    require("node:fs").rmSync(directory, { recursive: true, force: true });
+  }
+})();

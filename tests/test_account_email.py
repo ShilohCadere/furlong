@@ -66,11 +66,19 @@ def test_signup_failure_then_retry_verification_and_login(email_settings, monkey
 
     email = "private@example.test"
     password = "test-password-only"
+    invalid = submit("/register", username="test_traveler", email=email, password="short")
+    form = BeautifulSoup(invalid.data, "html.parser")
+    assert invalid.status_code == 400
+    assert form.select_one('[name="username"]')["value"] == "test_traveler"
+    assert form.select_one('[name="email"]')["value"] == email
+    assert not form.select_one('[name="password"]').get("value")
     signup = submit("/register", username="test_traveler", email=email, password=password)
     assert signup.status_code == 503
     assert BeautifulSoup(signup.data, "html.parser").select_one('a[href="/resend-verification"]')
     assert "operation=registration_verification category=provider_http_error provider_status=403" in caplog.text
-    assert submit("/login", username="test_traveler", password=password).status_code == 403
+    pending = submit("/login", username="test_traveler", password=password)
+    assert pending.status_code == 403
+    assert b'href="/resend-verification"' in pending.data
 
     with furlong.get_db_connection() as db:
         assert db.execute("SELECT count(*) FROM users WHERE email=? AND email_verified=0", (email,)).fetchone()[0] == 1
@@ -105,6 +113,8 @@ def test_signup_failure_then_retry_verification_and_login(email_settings, monkey
     assert confirmation.status_code == 200 and b"Verify email" in confirmation.data
     confirmed = submit(verify_path)
     assert confirmed.status_code == 303 and confirmed.location == "/login?verified=1"
+    assert b"Email verified." in client.get(confirmed.location).data
+    assert b"Email verified." not in client.get(confirmed.location).data
     replay = client.get(verify_path)
     assert replay.status_code == 400
     assert b'href="/resend-verification"' in replay.data

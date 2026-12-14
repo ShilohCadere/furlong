@@ -52,7 +52,7 @@
                 <button
                     type="button"
                     class="primary-btn"
-                    id="new-trip-btn"
+                    id="new-trip-btn" {% if not trips %}hidden style="display:none"{% endif %}
                     aria-haspopup="dialog"
                     aria-controls="new-trip-dialog"
                 >
@@ -139,7 +139,7 @@
 
                 <h2 id="dialog-title">New trip</h2>
                 <p id="dialog-description" class="dialog-description">
-                    Add a trip name and destination.
+                    Give your trip a name. You can add stops and dates later.
                 </p>
             </div>
 
@@ -175,11 +175,10 @@
                 placeholder="Scotland, United Kingdom"
             >
 
-            <label for="first-route-name">First route name *</label>
-            <input id="first-route-name" name="first-route-name" maxlength="50" required value="Main route" autocomplete="off">
-
             <details class="trip-setup">
                 <summary>Build the route now</summary>
+                <label for="first-route-name">Route name</label>
+                <input id="first-route-name" name="first-route-name" maxlength="50" value="Main route" autocomplete="off">
                 <p>Add your stops in order, one per line, with the number of nights. Furlong creates the stops, accommodation groups, and itinerary days.</p>
                 <label for="route-stops">Stops and nights</label>
                 <textarea id="route-stops" name="route-stops" rows="6" maxlength="7000" placeholder="Dublin | 2&#10;Galway | 3&#10;Edinburgh | 2"></textarea>
@@ -205,12 +204,12 @@
                 </button>
 
                 <button type="submit" class="primary-btn">
-                    Create Journey
+                    Create trip
                 </button>
             </div>
         </form>
     </dialog>
 
-    <script src="{{ url_for('static', filename='script.js', v='2') }}"></script>
+    <script src="{{ url_for('static', filename='script.js', v='3') }}"></script>
 </body>
 </html>

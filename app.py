@@ -362,6 +362,7 @@ def verify_email(token):
         if consumed.rowcount != 1:
             return render_template("account_recovery.html", mode="invalid_verification"), 400
         db.execute("UPDATE users SET email_verified=1 WHERE id=?", (row["user_id"],))
+    session["verification_complete"] = True
     return redirect(url_for("login", verified="1"), code=303)
 
 
@@ -434,9 +435,11 @@ def register():
     email=request.form.get("email","").strip().lower()
     if email_configured() and (len(email)>254 or "@" not in email or email.startswith("@") or email.endswith("@")):
         return render_template("auth.html",mode="register",error="Enter a valid email address."),400
-    if not 3<=len(username)<=40 or not username.replace("_","").replace("-","").isalnum() or len(password)<10:
+    if not 3<=len(username)<=40 or not username.isascii() or not all(c.isalnum() or c in "_-" for c in username):
+        return render_template("auth.html",mode="register",error="Use 3–40 letters, digits, underscores or hyphens for your username."),400
+    if len(password)<10:
         return render_template("auth.html",mode="register",
-            error="Use a 3–40 character username (letters, numbers, _ or -) and a password of at least 10 characters."),400
+            error="Use at least 10 characters for your password."),400
     with get_db_connection() as db:
         if db.execute("SELECT 1 FROM users WHERE username=?",(username,)).fetchone():
             return render_template("auth.html",mode="register",error="That username is already taken."),409
@@ -467,14 +470,15 @@ def register():
 
 @app.route("/login",methods=["GET","POST"])
 def login():
-    if request.method=="GET":return render_template("auth.html",mode="login",error=None)
+    if request.method=="GET":
+        return render_template("auth.html", mode="login", error=None, verified=session.pop("verification_complete", False))
     username=request.form.get("username","").strip()
     with get_db_connection() as db:
         user=db.execute("SELECT * FROM users WHERE username=?",(username,)).fetchone()
     if not user or not check_password_hash(user["password_hash"],request.form.get("password","")):
         return render_template("auth.html",mode="login",error="Incorrect username or password."),401
     if not user["email_verified"]:
-        return render_template("auth.html",mode="login",error="Verify your email before signing in."),403
+        return render_template("auth.html",mode="login",unverified=True,error="Verify your email before signing in."),403
     session.clear()
     session.update(user_id=user["id"],username=user["username"])
     session.permanent=True

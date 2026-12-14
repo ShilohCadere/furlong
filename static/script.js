@@ -10,10 +10,16 @@ const tripForm = tripDialog.querySelector("form");
 function openTripDialog() {
     routeSearch++;
     tripForm.reset();
+    tripForm.querySelector(".trip-setup").open = false;
     document.getElementById('route-place-results').replaceChildren();
     tripDialog.showModal();
     tripNameInput.focus();
 }
+
+tripForm.addEventListener("submit", () => {
+    const route = tripForm.elements["first-route-name"];
+    route.value = route.value.trim() || "Main route";
+});
 
 function closeTripDialog() {
     routeSearch++;
