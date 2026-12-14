@@ -10,6 +10,8 @@ import time
 
 from flask import abort, make_response, redirect, render_template, request, session, url_for
 
+from visitor_metrics import init_visitors, install_visitors, visitor_summary
+
 from account_email import EmailDeliveryError, send_account_email
 
 
@@ -24,6 +26,7 @@ def utc_day():
 
 
 def init_metrics(db):
+    init_visitors(db)
     db.execute("""CREATE TABLE IF NOT EXISTS usage_tracking (
         id INTEGER PRIMARY KEY CHECK (id=1), started_on TEXT NOT NULL
     )""")
@@ -84,6 +87,7 @@ def has_owner_proof(db, uid, email):
 
 
 def install_metrics(app, db_connect):
+    install_visitors(app, db_connect, owner_config)
     def owner_state(db, config):
         """Only the configured account may qualify, including for setup."""
         uid = session.get("user_id")
@@ -204,7 +208,8 @@ def install_metrics(app, db_connect):
                      WHEN email_verified=1 THEN 'Email verified'
                      ELSE 'Email not verified' END AS email_status
                 FROM users ORDER BY is_current DESC, username COLLATE NOCASE""", (uid,)).fetchall()
-        response = make_response(render_template("owner_metrics.html", verified=verified, active=active,
+            visitors = visitor_summary(db)
+        response = make_response(render_template("owner_metrics.html", verified=verified, active=active, visitors=visitors,
             trips=trips, accounts=accounts, today=today.isoformat(), start=started["started_on"] if started else None))
         response.headers["Cache-Control"] = "private, no-store"
         return response
