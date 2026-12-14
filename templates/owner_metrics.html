@@ -13,6 +13,27 @@
 </dl>
 <p class="page-subtitle">Owner activity is excluded. “Active” means a distinct account opened a page while signed in. These figures are not public page views or unique visitors.</p>
 {% if start %}<p class="page-subtitle">Active-account tracking began {{ start }} UTC. Earlier activity is not included.</p>{% endif %}
+<section aria-labelledby="visitor-title">
+<h2 id="visitor-title">Visitor analytics · last 7 days (UTC)</h2>
+<p class="page-subtitle">Estimates since tracking was installed; no historical backfill. Browser identifiers expire after 30 days. Known bots, recognized owner browsers, and opted-out traffic are excluded. JavaScript and cookies are required; these counts are not verified humans.</p>
+<dl>
+<dt>Estimated external browsers</dt><dd>{{ visitors.visitors }}</dd>
+<dt>Engaged browsers (trusted pointer or keyboard interaction)</dt><dd>{{ visitors.counts.engaged }}</dd>
+<dt>Homepage requests (redirect to sign-in)</dt><dd>{{ visitors.counts.home_request }}</dd>
+<dt>Sign-in page viewed</dt><dd>{{ visitors.counts.login_view }}</dd>
+<dt>Create account clicked</dt><dd>{{ visitors.counts.register_click }}</dd>
+<dt>Registration page viewed</dt><dd>{{ visitors.counts.register_view }}</dd>
+<dt>Registration form started</dt><dd>{{ visitors.counts.register_start }}</dd>
+<dt>Registration submitted</dt><dd>{{ visitors.counts.register_submit }}</dd>
+<dt>Registration returned an error</dt><dd>{{ visitors.counts.register_error }}</dd>
+<dt>Registration returned a success response</dt><dd>{{ visitors.counts.register_success }}</dd>
+</dl>
+<h3>Last observed public page or action</h3>
+<p class="page-subtitle">One outcome per browser per UTC day; not confirmed exits.</p>
+<ul>{% for label, count in visitors.exits.items() %}<li>{{ label }}: {{ count }}</li>{% endfor %}</ul>
+<h3>First observed referral category</h3>
+<ul>{% for label, count in visitors.sources.items() %}<li>{{ label }}: {{ count }}</li>{% else %}<li>No measured visits yet.</li>{% endfor %}</ul>
+</section>
 <details>
 <summary>Current accounts ({{ accounts|length }})</summary>
 <p class="page-subtitle">Includes this account and any signups that haven't verified an email.</p>
