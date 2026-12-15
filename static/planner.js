@@ -503,7 +503,7 @@ function compareHTML(){
  const detail=(value,hint='')=>`<strong>${text(value)}</strong>${hint?`<small>${text(hint)}</small>`:''}`;
  const count=(n,unit)=>n+' '+unit+(n===1?'':'s');
  const displayDate=d=>P.validDate(d)?new Date(d+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'Date open';
- const gap=r=>[r.missing.length?count(r.missing.length,'missing price or rate'):'',r.recheck.length?count(r.recheck.length,'quote')+' to recheck':'',r.decisions.length?count(r.decisions.length,'open choice'):''].filter(Boolean).join(' · ');
+ const gap=r=>[r.missing.length?r.missing.length+(r.missing.length===1?' missing price or rate':' missing prices or rates'):'',r.recheck.length?count(r.recheck.length,'quote')+' to recheck':'',r.decisions.length?count(r.decisions.length,'open choice'):''].filter(Boolean).join(' · ');
  const winner=(r,get,label)=>{
   const numbers=plans.map(get);
   if(plans.length<2||numbers.some(n=>n==null)||new Set(numbers).size===1||get(r)!==Math.min(...numbers))return '';
@@ -522,6 +522,7 @@ function compareHTML(){
  const metric=(label,render,key)=>row(label,plans.map(render),key&&plans.map(key));
  function listRow(label,lists,headers=plans.map(()=>'')){
   const visible=filter?P.differingItems(lists):lists;
+  if(headers===null)headers=visible.map(list=>detail(list.length));
   return row(label,visible.map((items,i)=>headers[i]+items.map(item=>`<div class="compare-line">${text(item)}</div>`).join('')));
  }
  function totals(){
@@ -570,10 +571,10 @@ function compareHTML(){
    }));
   }
  }else{
-  note='Open a plan to update its choices or prices. Reviewing alternatives leaves the active itinerary unchanged.';
+  note=filter?'Counts include only the differences shown.':'Open a plan to update its choices or prices. Reviewing alternatives leaves the active itinerary unchanged.';
   for(const [key,label] of [['missing','Missing prices or rates'],['decisions','Open choices'],['recheck','Quotes to recheck'],['warnings','Other alerts']]){
    const lists=plans.map(r=>r[key]);
-   body+=listRow(label,lists,lists.map(list=>detail(list.length)));
+   body+=listRow(label,lists,null);
   }
  }
  const actions=metric('Actions',r=>{

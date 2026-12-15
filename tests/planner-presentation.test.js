@@ -150,7 +150,7 @@ test('city overview excludes every other layer until a city or day is chosen',()
 
 test('comparison isolates plans and reconciles costs without changing records',()=>{
  const s=fixture();
- s.activities.a={scenarioId:'s',name:'Garden',dayId:'d'};
+ s.activities.a={scenarioId:'s',name:'Garden',dayId:'d',timeBlock:'Anytime'};
  s.activities.b={scenarioId:'s',name:'Museum',dayId:'d',archived:true};
  s.activities.c={scenarioId:'other',name:'Other trip',dayId:'d'};
  s.expenses={};
@@ -181,7 +181,7 @@ test('unselected and unpriced choices prevent ranking while explicit zero remain
  assert.equal(plan().priceComplete,true);
  s.options.o.quote.amount=null;
  assert.equal(plan().priceComplete,false);
- assert.deepEqual(plan().missing,['Hotel']);
+ assert.deepEqual(plan().missing,['Edinburgh · Hotel']);
  s.groups.g.selectedId=null;
  assert.equal(plan().decisions.length,1);
  assert.equal(plan().priceComplete,false);

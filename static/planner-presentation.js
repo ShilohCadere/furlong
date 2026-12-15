@@ -233,9 +233,10 @@ function comparisonPlan(s,user,sid,fx,sortActivities){
   const name=typeof source==='string'?source:group?C.title(source,user):source.name||label;
   const context=group&&(s.stops[group.stopId]?.name||group.name);
   if(!items.has(label))items.set(label,[]);
-  items.get(label).push({name:context&&context!==name?context+' · '+name:name,...cost});
-  if(cost.unknown)missing.push(name);
-  if(cost.provisional)recheck.push(name);
+  const description=context&&context!==name?context+' · '+name:name;
+  items.get(label).push({name:description,...cost});
+  if(cost.unknown)missing.push(description);
+  if(cost.provisional)recheck.push(description);
  });
  const schedule=days.map(d=>{
   const date=itineraryDayDate(s,d),city=s.stops[d.stopId].name;
@@ -243,7 +244,7 @@ function comparisonPlan(s,user,sid,fx,sortActivities){
    .sort(sortActivities||C.byPosition).map(a=>{
     const name=a.name||user.ideas[a.ideaId]?.name||'Activity';
     if(!live(s.options[a.optionId]))missing.push(name);
-    return [a.time||a.timeBlock,name].filter(Boolean).join(' · ');
+    return [a.time||(a.timeBlock==='Anytime'?'':a.timeBlock),name].filter(Boolean).join(' · ');
    });
   return {date,city,title:d.title||'',activities,connections:[],overnight:[]};
  });
@@ -251,7 +252,7 @@ function comparisonPlan(s,user,sid,fx,sortActivities){
  for(const group of groups){
   const o=s.options[group.selectedId],city=s.stops[group.stopId]?.name;
   if(!live(o)){
-   decisions.push([city,group.name||group.type||'Option'].filter(Boolean).join(' · '));
+   decisions.push([city,group.name||group.type||'Option',group.allowance!=null?'Using allowance':''].filter(Boolean).join(' · '));
    if(['flight','transport'].includes(group.type))pendingTravel=true;
    continue;
   }
