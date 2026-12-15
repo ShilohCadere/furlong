@@ -157,6 +157,7 @@ function ideaCardHTML(idea,locationLabel){
  const dated=vals(S.activities).find(a=>alive(a)&&a.scenarioId===sid&&a.ideaId===idea.id&&alive(S.days[a.dayId]));
  const selected=options.some(o=>S.groups[o.groupId]?.selectedId===o.id);
  const status=dated?(dayDate(S.days[dated.dayId])?'On '+shortDate(dayDate(S.days[dated.dayId])):'On the itinerary'):selected?'On the itinerary':options.length?'Being compared':'Saved only';
+ const quick=canSchedule(idea)&&(!options.length||(single&&canSchedule(single)));
  const badges='<span class="badge">'+text(status)+'</span>';
  return `<article class="idea-card research-card" ${colorAttr(locationLabel||idea.type)}>
   <div data-image-type="${attr(idea.type)}" class="research-cover ${image?'has-photo':'no-photo'}">${image?`<img src="${attr(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="research-placeholder">${categoryIcon(idea.type)}<span>${text(kind)}</span></div>`}
@@ -168,7 +169,7 @@ function ideaCardHTML(idea,locationLabel){
    <div class="research-details"><span>${single?text(dateSpan(single.fields?.startDate,single.fields?.endDate)):options.length?options.length+' options in this itinerary':'Not in this itinerary'}</span><strong>${single?(cost.unknown?'Price not added':money(cost.amount)+' group'):''}</strong></div>
    ${idea.notes?`<p class="research-notes">${text(idea.notes)}</p>`:''}
    ${single?quoteCheckedHTML(C.booking(S,single)?.quote||single.quote):''}
-   <div class="research-actions">${url?`<a class="button small" href="${attr(url)}" target="_blank" rel="noopener noreferrer">Listing ↗</a>`:''}${optButton('Edit','idea',`data-id="${attr(idea.id)}"`)}${dated?optButton('View day','jump',`data-id="${attr(dated.dayId)}"`,'small idea-main-action'):options.length?optButton('View options','jump',`data-id="${attr(options[0].groupId)}"`,'small idea-main-action'):optButton('Add to itinerary','use-idea',`data-id="${attr(idea.id)}"`,'small idea-main-action')}</div>
+   <div class="research-actions">${url?`<a class="button small" href="${attr(url)}" target="_blank" rel="noopener noreferrer">Listing ↗</a>`:''}${optButton('Edit','idea',`data-id="${attr(idea.id)}"`)}${dated?optButton('View day','jump',`data-id="${attr(dated.dayId)}"`,'small idea-main-action'):quick?optButton('Add to day','quick-day',`data-id="${attr(idea.id)}" data-option="${attr(single?.id||'')}"`,'small idea-main-action')+(single?optButton('View options','jump',`data-id="${attr(single.groupId)}"`):''):options.length?optButton('View options','jump',`data-id="${attr(options[0].groupId)}"`,'small idea-main-action'):optButton('Add to itinerary','use-idea',`data-id="${attr(idea.id)}"`,'small idea-main-action')}</div>
   </div></article>`;
 }
 function optionEntryActions(g){return `<div class="add-row option-entry-actions">${optButton('+ Add option','add-option',`data-group="${attr(g.id)}"`)}${optButton('Use saved idea','pick-idea',`data-group="${attr(g.id)}"`)}</div>`;}
@@ -278,11 +279,114 @@ function stopCard(st,firstDay,initial){
  ${layout.unscheduled.length?`<details class="city-support" ${planDisclosure('unscheduled-'+st.id,false)}><summary class="group-summary"><strong>Not assigned to a day</strong><span>${layout.unscheduled.reduce((n,g)=>n+g.options.length,0)} options</span></summary><div class="city-support-content">${layout.unscheduled.map(({group,options})=>groupCard(group,options,'unscheduled',true)).join('')}</div></details>`:''}
  <div class="add-row city-add-actions">${optButton('+ Compare options','add-group',`data-stop="${attr(st.id)}"`)}</div></div></details></section>`;
 }
-function attentionHTML(){const issues=C.notices(S,U,sid,fx());if(!issues.length)return '';return `<div class="attention-summary"><h3>Needs attention</h3><span class="count">${issues.length}</span></div><div class="notice-list">${issues.length?issues.map((n,i)=>`<article class="notice"><button data-action="notice" data-index="${i}"><strong>${text(n.name)} ↗</strong><p>${text(n.detail)}</p></button><button class="dismiss" data-action="dismiss" data-index="${i}">Mark intentional / dismiss</button></article>`).join(''):''}</div>`;}
-function budgetRail(){const b=C.budget(S,sid,fx());if(!C.groups(S,sid).length&&!b.amount&&!b.paid&&!vals(S.expenses).some(e=>alive(e)&&e.scenarioId===sid))return '';return `<section class="rail-card rail-budget"><h3>Trip budget</h3><div class="cost-track" aria-hidden="true"><i style="width:${Math.min(100,Math.max(0,100*b.amount/(activeScenario().budget||1)))}%"></i></div><div class="metric-line"><span>Estimated trip total${b.provisional?'*':''}</span><strong>${money(b.amount)}</strong></div><div class="metric-line"><span>Recorded payments</span><strong>${money(b.paid)}</strong></div><div class="metric-line"><span>Food allowance</span><strong>${money(activeScenario()?.foodAllowance||0)}</strong></div><div class="metric-line total"><span>Budget remaining</span><strong class="${b.remaining<0?'negative':''}">${money(b.remaining)}</strong></div><p class="budget-limit">Ceiling · ${money(activeScenario().budget||0)}</p>${b.unknown?`<p class="muted"  style="margin-top:9px">${b.unknown} missing ${b.unknown===1?'price':'prices'} or conversions. Total incomplete.</p>`:''}${b.provisional?'<p class="muted" style="margin-top:9px">* Includes previous quotes to recheck.</p>':''}<div class="add-row">${optButton('View budget →','view', 'data-view="budget"')}</div></section>`;}
+function noticeLabel(n){
+ const city=S.stops[n.target]?.name;
+ return city&&!n.name?.includes(city)?city+' · '+n.name:n.name;
+}
+function attentionHTML(issues){if(!issues.length)return '';return `<div class="notice-list">${issues.length?issues.map((n,i)=>`<article class="notice"><button data-action="notice" data-index="${i}"><strong>${text(noticeLabel(n))} ↗</strong><p>${text(n.detail)}</p></button><button class="dismiss" data-action="dismiss" data-index="${i}">Mark intentional / dismiss</button></article>`).join(''):''}</div>`;}
+function budgetRail(){const b=C.budget(S,sid,fx());b.unknown+=unpricedActivities(S).length;if(!C.groups(S,sid).length&&!b.amount&&!b.paid&&!vals(S.expenses).some(e=>alive(e)&&e.scenarioId===sid))return '';return `<section class="rail-card rail-budget"><h3>Trip budget</h3><div class="cost-track" aria-hidden="true"><i style="width:${Math.min(100,Math.max(0,100*b.amount/(activeScenario().budget||1)))}%"></i></div><div class="metric-line"><span>Estimated trip total${b.provisional?'*':''}</span><strong>${money(b.amount)}</strong></div><div class="metric-line"><span>Recorded payments</span><strong>${money(b.paid)}</strong></div><div class="metric-line"><span>Food allowance</span><strong>${money(activeScenario()?.foodAllowance||0)}</strong></div><div class="metric-line total"><span>Budget remaining</span><strong class="${b.remaining<0?'negative':''}">${money(b.remaining)}</strong></div><p class="budget-limit">Ceiling · ${money(activeScenario().budget||0)}</p>${b.unknown?`<p class="muted"  style="margin-top:9px">${b.unknown} missing ${b.unknown===1?'price':'prices'} or conversions. Total incomplete.</p>`:''}${b.provisional?'<p class="muted" style="margin-top:9px">* Includes previous quotes to recheck.</p>':''}<div class="add-row">${optButton('View budget →','view', 'data-view="budget"')}</div></section>`;}
 function relevantTasks(){return vals(S.tasks).filter(t=>alive(t)&&(!t.scenarioId||t.scenarioId===sid)&&t.status!=='Done').sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));}
 function taskRail(){if(!prefs().tasksEnabled)return '';return `<section class="rail-card rail-tasks"><h3>Planning tasks</h3>${relevantTasks().slice(0,5).map(t=>`<div class="activity"><button data-action="task" data-id="${t.id}">${text(t.name)}<small>${text(t.dueDate||'No due date')}</small></button></div>`).join('')||'<p class="muted">No planning tasks yet.</p>'}<div class="add-row">${optButton('+ Task','add-task')}</div></section>`;}
 function transfers(){return C.groups(S,sid).filter(g=>!g.stopId);}
+// Navigation and onboarding belong to this browser, never the shared trip document.
+const localPlanState=new Map();
+function planPreference(name,value){
+ const key=['furlong',bundle.userId,tid,sid,name].join('.');
+ if(value!==undefined){
+  localPlanState.set(key,value);
+  try{localStorage.setItem(key,JSON.stringify(value));}catch(_){}
+ }
+ if(!localPlanState.has(key)){
+  try{localPlanState.set(key,JSON.parse(localStorage.getItem(key)));}catch(_){}
+ }
+ return localPlanState.get(key);
+}
+function rememberPlace(stopId,dayId=null){
+ const last=planPreference('place');
+ if(last?.stopId!==stopId||last?.dayId!==dayId)planPreference('place',{stopId,dayId});
+}
+function restorePlace(){
+ if(view!=='plan')return;
+ const last=planPreference('place');
+ const stop=C.stops(S,sid).find(st=>st.id===last?.stopId);
+ if(!stop)return;
+ const day=plannedDays().find(d=>d.stopId===stop.id&&d.id===last.dayId);
+ routeJumpId=routeStopId=stop.id;
+ jump(day?.id||stop.id,true);
+}
+function tripIdeas(){
+ const linked=new Set([...vals(S.options),...vals(S.activities)].filter(alive).map(item=>item.ideaId));
+ return vals(U.ideas).filter(i=>alive(i)&&(i.originTripId===tid||linked.has(i.id)));
+}
+function gettingStarted(stops){
+ const days=plannedDays();
+ if(planPreference('skipSetup')||(!planPreference('started')&&days.length))return '';
+ if(!planPreference('started'))planPreference('started',true);
+ const stop=stops.find(st=>st.id===routeStopId)||stops[0];
+ const hasIdea=tripIdeas().length>0;
+ const steps=[
+  [true,'Trip created'],
+  [!!stop,stop?'Destination added':'Add a destination','add-stop'],
+  [hasIdea,hasIdea?'Idea saved':'Save an idea','add-idea'],
+  [!!days.length,days.length?'First day planned':'Plan a day','first-day'],
+  [!!planPreference('budgetSeen'),planPreference('budgetSeen')?'Budget reviewed':'Review budget','view','data-view="budget"']
+ ];
+ if(steps.every(([done])=>done)){planPreference('skipSetup',true);return '';}
+ return `<section class="start-guide" aria-label="Getting started">
+  <div><strong>Getting started · ${steps.filter(([done])=>done).length} of 5</strong>${optButton('Skip guide','skip-guide','','small quiet')}</div>
+  <ul>${steps.map(([done,label,action,data])=>`<li>${done?'<span>✓ '+label+'</span>':optButton(label,action,data)}</li>`).join('')}</ul>
+ </section>`;
+}
+function unpricedActivities(state){
+ return vals(state.activities).filter(a=>alive(a)&&a.scenarioId===sid&&alive(state.days[a.dayId])&&!alive(state.options[a.optionId]));
+}
+function reviewHTML(){
+ const issues=C.notices(S,U,sid,fx()),budget=C.budget(S,sid,fx());
+ const missing=budget.unknown+unpricedActivities(S).length;
+ if(!issues.length&&!missing&&!budget.provisional)return '';
+ const costs=missing?missing+(missing===1?' missing price or rate':' missing prices or rates')+' · Estimate incomplete':'Review quotes';
+ return `<div class="plan-review">
+ ${issues.length?`<details ${planDisclosure('review-'+sid)}><summary>Needs attention (${issues.length})</summary>${attentionHTML(issues)}</details>`:''}
+ ${missing||budget.provisional?optButton(costs+' →','review-prices','','small quiet'):''}
+ </div>`;
+}
+const canSchedule=item=>['activity','restaurant','idea'].includes(item.type);
+function startDay(stopId,onSaved){
+ if(!C.stops(S,sid).length){
+  openStop(null,id=>openDay(null,id,onSaved));
+  return;
+ }
+ openDay(null,stopId||C.stops(S,sid)[0].id,onSaved);
+}
+function matchesStop(idea,stop){
+ const location=idea?.location?.trim().toLowerCase();
+ return !!location&&[stop?.name,stop?.location].some(name=>name?.trim()&&location.includes(name.trim().toLowerCase()));
+}
+function chooseIdeaDay(ideaId,optionId){
+ const idea=U.ideas[ideaId],option=S.options[optionId],stops=C.stops(S,sid);
+ const stop=stops.find(st=>st.id===S.groups[option?.groupId]?.stopId)||stops.find(st=>matchesStop(idea,st))||stops.find(st=>st.id===routeStopId)||stops[0];
+ const days=plannedDays();
+ const choices=days.map((d,i)=>({d,label:['Day '+(i+1),dayDate(d)&&shortDate(dayDate(d)),S.stops[d.stopId].name,d.title].filter(Boolean).join(' · ')}));
+ choices.sort((a,b)=>Number(b.d.stopId===stop?.id)-Number(a.d.stopId===stop?.id));
+ showEditor('Add '+(option?title(option):idea.name)+' to a day',
+  `<div class="choose-day">${choices.map(({d,label})=>`<button type="button" data-destination="${attr(d.id)}">${text(label)}</button>`).join('')}
+  <button type="button" data-new-day class="${days.length?'':'primary'}">${stop?'+ Plan a day in '+text(stop.name):'Add a destination and plan a day'}</button>
+  ${option?'':'<button type="button" class="quiet" data-compare>Compare as an option instead</button>'}</div>`,activeScenario().name);
+ function place(id){
+  const day=S.days[id];
+  if(!alive(day)||day.scenarioId!==sid)return;
+  const existing=vals(S.activities).find(a=>alive(a)&&a.scenarioId===sid&&a.ideaId===ideaId);
+  if(existing&&alive(S.days[existing.dayId])){editor.close();jumpToDay(existing.dayId);return;}
+  const activityId=existing?.id||uid();
+  const change=option?C.scheduleActivityChange(S,option,day,title(option),option.fields||{}):
+   ['activities',activityId,{id:activityId,scenarioId:sid,ideaId,name:idea.name,time:'',timeBlock:'Anytime',notes:'',confirmed:false,archived:false,...existing,dayId:id,position:vals(S.activities).filter(a=>alive(a)&&a.dayId===id).length}];
+  addChanges([change],'Schedule saved idea');
+  editor.close();jumpToDay(id);toast('Added to '+S.stops[day.stopId].name+'. You can undo this.');
+ }
+ for(const button of editor.querySelectorAll('[data-destination]'))button.onclick=()=>place(button.dataset.destination);
+ editor.querySelector('[data-new-day]').onclick=()=>startDay(stop?.id,place);
+ if(!option)editor.querySelector('[data-compare]').onclick=()=>pickIdea(null,ideaId);
+}
 function planHTML(){
  const stops=C.stops(S,sid),slots=C.journeySlots(S,sid),firstDay=previewDays(plannedDays())[0];
  const connected=new Set(transfers().map(group=>C.connectionStops(stops,group)?.[0].id).filter(Boolean));
@@ -321,17 +425,18 @@ function planHTML(){
   if(next&&!connected.has(stop.id))body+=`<div class="add-row plan-connection-action">${optButton('+ Compare transport to '+text(next.name),'add-connection',`data-from="${stop.id}" data-to="${next.id}"`)}</div>`;
  }
  if(slots.shared.length)body+=`<div class="section-title"><div><h2>Journeys & shared transport</h2><p>Add travel dates or choose itinerary placement in group settings.</p></div></div>${slots.shared.map(journey).join('')}`;
- if(!stops.length)body=empty('Start planning','Add your first stop to build the itinerary.',optButton('+ Add a stop','add-stop','','primary')+optButton('Still researching? Save an idea','add-idea','','quiet'))+body;
+ const guide=gettingStarted(stops);
+ if(!stops.length&&!guide)body=empty('Start planning','Add your first stop to build the itinerary.',optButton('+ Add a stop','add-stop','','primary')+optButton('Still researching? Save an idea','add-idea','','quiet'))+body;
  return `<section class="plan-workspace ${planMapOpen?'plan-map-open':''}" aria-labelledby="plan-title">
   <div class="plan-heading"><h2 id="plan-title">Itinerary</h2>${stops.length?optButton('Collapse cities','collapse-cities','','small quiet'):''}<div class="segmented plan-layout-switch" role="group" aria-label="Itinerary layout"><button type="button" data-action="plan-layout" data-layout="list" aria-pressed="${!planMapOpen}" class="${!planMapOpen?'active':''}">List</button><button type="button" data-action="plan-layout" data-layout="map" aria-pressed="${planMapOpen}" class="${planMapOpen?'active':''}"><span class="desktop-map-label">List + map</span><span class="mobile-map-label">Map</span></button></div></div>
 
-  ${itineraryDateWarningsHTML()}
+  ${guide}${reviewHTML()}${itineraryDateWarningsHTML()}
   <div class="workspace-grid">
    <div class="workspace-body">
     <div class="plan-timeline">${body}</div>
     <div class="add-row">${stops.length?optButton('+ Add stop','add-stop','','primary'):''}${optButton('+ Shared transport','add-group','data-type="transport"')}</div>
     <details class="plan-overview" ${planDisclosure('summary-'+sid)}><summary class="plan-summary">Planning summary</summary>
-     <div class="rail">${C.notices(S,U,sid,fx()).length?`<section class="rail-card">${attentionHTML()}</section>`:''}${taskRail()}</div>
+     <div class="rail">${taskRail()}</div>
     </details>
    </div>
    <aside class="rail itinerary-rail" aria-label="Map and budget">${planMapOpen?mapPanelHTML(true):''}${budgetRail()}${stops.length?planPreview():''}</aside>
@@ -340,9 +445,7 @@ function planHTML(){
 }
 function ideasEmptyHTML(){return `<div class="section-title"><h2>Saved Ideas</h2></div><div class="empty illustrated-empty"><picture class="brand-empty-art"><source srcset="/static/brand/bear-exploring.svg?v=1" type="image/svg+xml"><img src="/static/brand/bear-exploring.png?v=1" alt="" width="190" height="160" decoding="async"></picture><h3>No saved ideas${ideaScope==='trip'?' for this trip':''}</h3><p>Save a place, stay, or activity to compare later.</p>${optButton('Save your first idea','add-idea','','primary')}${ideaScope==='trip'&&vals(U.ideas).some(alive)?`<div class="add-row">${optButton('Browse all saved ideas','all-ideas')}</div>`:''}${vals(S.options).some(o=>o.archived)?`<div class="add-row">${optButton('Removed options across this trip','unused-toggle')}</div>`:''}</div>`;}
 function ideasHTML(){
-const linkedIdeas=new Set(vals(S.options).map(option=>option.ideaId));
-for(const activity of vals(S.activities))if(activity.ideaId)linkedIdeas.add(activity.ideaId);
-const all=vals(U.ideas).filter(idea=>alive(idea)&&(ideaScope==='all'||idea.originTripId===tid||linkedIdeas.has(idea.id)));
+const all=ideaScope==='all'?vals(U.ideas).filter(alive):tripIdeas();
 if(!all.length)return ideasEmptyHTML();
 const stops=C.stops(S,sid),route=[...new Set(stops.map(st=>(st.location||st.name||'').trim()).filter(Boolean))];
 const known=[...new Set([...route,'Dublin','Galway','Edinburgh','Inverness','Glasgow','Glencoe','London','Stonehenge'])];
@@ -427,17 +530,25 @@ function trialBudgetGroups(){
  return groups;
 }
 function quoteWarnings(state,estimate){
- if(!estimate.unknown&&!estimate.provisional)return '';
+ const unpriced=unpricedActivities(state);
+ if(!estimate.unknown&&!estimate.provisional&&!unpriced.length)return '';
  const items=[],seen=new Set();
  for(const g of C.groups(state,sid)){
   const o=state.options[g.selectedId];if(!alive(o))continue;
   const cost=C.cost(state,o,fx(),seen);
-  if(cost.unknown||cost.provisional)items.push(`<li>${text(g.name)} · ${text(title(o))} — ${[cost.unknown?'missing price or rate':'',cost.provisional?'recheck dates or details':''].filter(Boolean).join(', ')}</li>`);
+  if(cost.unknown||cost.provisional)items.push(`<li>${budgetTrial?text(g.name)+' · '+text(title(o)):optButton(text(g.name)+' · '+text(title(o)),'option',`data-id="${attr(o.id)}"`)} — ${[cost.unknown?'missing price or rate':'',cost.provisional?'recheck dates or details':''].filter(Boolean).join(', ')}</li>`);
  }
  for(const e of vals(state.expenses).filter(e=>alive(e)&&e.scenarioId===sid&&!e.coveredByAllowance)){
-  if(C.exchange(e.amount,e.currency||state.meta.currency,state.meta.currency,fx())==null)items.push(`<li>${text(e.name||e.category||'Expense')} — missing rate</li>`);
+  if(C.cost(state,{id:e.id,expenseId:e.id,quote:{amount:e.amount,currency:e.currency||state.meta.currency,basis:'total'}},fx()).unknown){
+   const name=text(e.name||e.category||'Expense');
+   items.push(`<li>${budgetTrial?name:optButton(name,'expense',`data-id="${attr(e.id)}"`)} — missing price or rate</li>`);
+  }
  }
- return `<details class="pg-warning"><summary>${estimate.unknown?'Incomplete estimate. Unknown amounts are excluded.':'Review provisional quotes included in this total.'}</summary><ul>${items.join('')}</ul></details>`;
+ for(const a of unpriced){
+  const label=text(a.name||'Activity');
+  items.push(`<li>${budgetTrial?label:optButton(label,'activity',`data-id="${attr(a.id)}"`)} — no price recorded. Enter 0 if free.</li>`);
+ }
+ return `<details class="pg-warning"><summary>${estimate.unknown||unpriced.length?'Incomplete estimate. Unknown amounts are excluded.':'Review provisional quotes included in this total.'}</summary><ul>${items.join('')}</ul></details>`;
 }
 function budgetSummary(){
  const sc=activeScenario();
@@ -805,15 +916,15 @@ function render(){if(!S||!U)return;
  if(budgetTrial&&budgetTrial.sid!==sid)budgetTrial=null;const scroll=window.scrollY,routeLeft=app.querySelector('.route-strip')?.scrollLeft||0;
  for(const disclosure of app.querySelectorAll('[data-plan-disclosure]'))planDisclosures.set(disclosure.dataset.planDisclosure,disclosure.open);
  mapDrawEpoch++;if(mapInstance){mapInstance.stop();mapInstance.remove();mapInstance=null;}mapMarkers=new Map();const ss=C.stops(S,sid);if(!ss.some(st=>st.id===routeStopId))routeStopId=ss[0]?.id||'';document.title=S.meta.name+' · Furlong';const nav=[['plan','','Itinerary'],['ideas','','Saved Ideas'],['map','','Map'],['compare','','Compare'],['travel','','Travel'],...(prefs().tasksEnabled!==false?[['tasks','','Tasks']]:[]),['budget','','Budget'],['settings','','Settings']];const body=view==='plan'?planHTML():view==='ideas'?ideasHTML():view==='tasks'?tasksHTML():view==='compare'?compareHTML():view==='budget'?budgetHTML():view==='travel'?travelHTML():view==='map'?mapHTML():settingsHTML();app.innerHTML=`<div class="shell ${view==='plan'?'plan-view':''} density-${prefs().density||'compact'} ${prefs().showNotes===false?'hide-notes':''}"><aside class="sidebar"><a class="brand" href="/"><picture class="brand-mark"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.svg?v=1" type="image/svg+xml"><source media="(max-width: 700px)" srcset="/static/brand/bear-head.png?v=1" type="image/png"><source srcset="/static/brand/bear-walking.svg?v=1" type="image/svg+xml"><img class="furlong-bear-mark" src="/static/brand/bear-walking.png?v=1" alt="" width="64" height="32" decoding="async"></picture><span class="wordmark">furlong<span>.</span></span></a><nav class="nav-stack" aria-label="Trip navigation">${nav.map(([id,icon,name])=>`<button data-action="view" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${navSymbol(id)}${name}</button>`).join('')}</nav><div class="mobile-account"><a class="button small" href="/">My Trips</a>${optButton('Sign out','logout','','small quiet')}</div><div class="sidebar-footer"><a href="/">← My Trips</a>${optButton('Sign out','logout','','small quiet')}</div></aside><main class="main" id="workspace" tabindex="-1"><header class="topbar"><div class="title-group"><div><h1>${text(S.meta.name)}</h1>${tripHeaderHTML()}${view==='plan'?routeHeader(ss):''}</div></div><div class="header-actions"><span class="sync" data-sync role="status">Saved</span>${optButton('Undo','undo','','small quiet')}${view==='ideas'||(view==='plan'&&!ss.length)?'':optButton('+ Save an idea','add-idea','','primary small')}${view==='plan'?optButton('Preview trip summary','trip-summary','','small'):optButton('Settings','view','data-view="settings"','small')}</div></header>${!navigator.onLine?'<p class="offline-banner">Offline. Your downloaded plans remain available; edits and expenses will sync when you reconnect.</p>':''}<div class="modebar"><div class="tabs" aria-label="Itinerary alternatives">${scenarios().map((s,i)=>`<button style="--city:${colors[i%colors.length][0]}" class="${s.id===sid?'active':''}" aria-pressed="${s.id===sid}" data-action="scenario" data-id="${s.id}">${text(s.name)}${s.id===S.meta.activeScenario?'<span class="active-plan-label">Active</span>':''}</button>`).join('')}</div>${view==='plan'?`<details class="view-options"><summary>View options</summary><div class="segmented" role="group" aria-label="Workspace detail">${optButton('Compact','density','data-value="compact"',prefs().density!=='detailed'?'active':'')}${optButton('Detailed','density','data-value="detailed"',prefs().density==='detailed'?'active':'')}</div></details>`:''}</div>${view==='plan'?routeStripHTML():''}${body}</main></div>`;updateSync();wireView();if(view==='budget')wireBudget();window.scrollTo({top:scroll,behavior:'instant'});const route=app.querySelector('.route-strip');if(route){route.scrollLeft=routeLeft;requestAnimationFrame(syncRouteFromScroll);}if(view==='map'||(view==='plan'&&planMapOpen))drawMap();}
-function jump(id){view='plan';render();requestAnimationFrame(()=>{const target=document.getElementById('stop-'+id)||document.getElementById('group-'+id)||app.querySelector('[data-group-id="'+CSS.escape(id)+'"]')||document.getElementById('day-'+id)||document.getElementById('item-'+id);if(!target){if(id==='bookings'){view='budget';render();}return;}
- const city=target.matches('.stop')?target:target.closest('.stop');if(city){routeJumpId=city.dataset.stopId;selectRouteStop(routeJumpId,{reveal:true});}
+function jump(id,instant=false){view='plan';render();requestAnimationFrame(()=>{const target=document.getElementById('stop-'+id)||document.getElementById('group-'+id)||app.querySelector('[data-group-id="'+CSS.escape(id)+'"]')||document.getElementById('day-'+id)||document.getElementById('item-'+id);if(!target){if(id==='bookings'){view='budget';render();}return;}
+ const city=target.matches('.stop')?target:target.closest('.stop');if(city){routeJumpId=city.dataset.stopId;rememberPlace(routeJumpId,target.matches('.itinerary-day')?id:null);selectRouteStop(routeJumpId,{reveal:true});}
  const direct=target.querySelector(':scope > details[data-plan-disclosure]');
  if(direct)direct.open=true;
  for(let node=target;node&&node!==app;node=node.parentElement){
   if(node.matches('details[data-plan-disclosure]'))node.open=true;
  }
- target.classList.add('flash-target');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});setTimeout(()=>target.classList.remove('flash-target'),3000);});}
-function setView(next){routeJumpId='';mapPinTarget=null;view=next;if(view==='travel'){sid=S.meta.activeScenario||sid;travelWhole=null;}render();window.scrollTo({top:0,behavior:'instant'});}
+ target.classList.add('flash-target');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:instant||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});setTimeout(()=>target.classList.remove('flash-target'),3000);});}
+function setView(next){const previous=view;if(next==='budget')planPreference('budgetSeen',true);routeJumpId='';mapPinTarget=null;view=next;if(view==='travel'){sid=S.meta.activeScenario||sid;travelWhole=null;}render();window.scrollTo({top:0,behavior:'instant'});if(previous!=='plan')restorePlace();}
 function contextGroup(gid){const g=S.groups[gid],st=S.stops[g?.stopId];return {g,st,fields:{startDate:g?.startDate||st?.startDate||'',endDate:g?.endDate||(st?.startDate?C.datePlus(st.startDate,Number(st.nights||0)):''),guests:vals(S.travelers).filter(alive).length||null}};}
 function newIdeaOption(idea,g,fields={}){return {id:uid(),scenarioId:g.scenarioId,groupId:g.id,ideaId:idea.id,type:idea.type,label:'',fields:{...fields},quote:{amount:null,currency:S.meta.currency,basis:'total',quantity:1,units:1,startDate:fields.startDate||'',endDate:fields.endDate||'',conditions:C.conditions(fields),checkedAt:null},quoteHistory:[],stage:'idea',parts:[],bookingId:null,confirmed:false,position:C.options(S,g.id).length,archived:false};}
 function openAddIdea(groupId=null,existingIdeaId=null){
@@ -969,16 +1080,36 @@ function wirePlaceSearch(form){
   }catch(_){if(request===search&&form.isConnected)status.textContent='Place search is unavailable. You can save now and add a map location later.';}
  };
 }
-function openStop(id=null){const old=id&&S.stops[id],previous=C.stops(S,sid).at(-1),st=old||{id:uid(),scenarioId:sid,name:'',location:'',position:C.stops(S,sid).length,startDate:previous?.startDate?C.datePlus(previous.startDate,Number(previous.nights||0)):activeScenario().startDate||null,nights:1,notes:'',lat:null,lng:null,archived:false};showEditor(old?'Edit '+st.name:'Add a stop',`<form id="stop-form"><p class="muted">A stop can be a city, region or any label that helps you plan.</p>${field('Stop name','name',st.name,'text','required maxlength="100"')}${field('Location / region','location',st.location||'')}<div class="form-grid">${field('Start date (optional)','startDate',st.startDate||'','date')}${field('Nights','nights',st.nights??1,'number','max="365"')}</div>${placeSearchHTML(st.location||st.name)}<div hidden>${field('Latitude (optional)','lat',st.lat??'','number','min="-90" max="90"')}${field('Longitude (optional)','lng',st.lng??'','number','min="-180" max="180"')}</div>${field('IANA time zone (optional)','timeZone',st.timeZone||'','text','placeholder="Europe/London"')}${field('Notes','notes',st.notes||'','textarea')}<button class="primary">${old?'Save stop':'Create stop'}</button></form>${old?`<div class="editor-actions">${optButton('Remove stop from plan','archive-stop',`data-id="${id}"`,'danger')}</div>`:''}`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();const data=formValues(e.target),changes=[['stops',st.id,{...st,...data,nights:data.nights??1,startDate:data.startDate||null}]];if(!old){const gid=uid();changes.push(['groups',gid,{id:gid,scenarioId:sid,stopId:st.id,name:'Accommodation',type:'hotel',selectedId:null,allowance:null,position:0,notes:'',archived:false}]);}else{const delta=st.startDate&&data.startDate?C.dayNumber(data.startDate)-C.dayNumber(st.startDate):0;if(delta)changes.push(...shiftStopDetails(st,delta));}addChanges(changes,'Edit stop');editor.pendingSave=null;editor.close();render();};wirePlaceSearch(editor.querySelector('#stop-form'));wireEditorActions();}
+function openStop(id=null,afterSave){const old=id&&S.stops[id],previous=C.stops(S,sid).at(-1),st=old||{id:uid(),scenarioId:sid,name:'',location:'',position:C.stops(S,sid).length,startDate:previous?.startDate?C.datePlus(previous.startDate,Number(previous.nights||0)):activeScenario().startDate||null,nights:1,notes:'',lat:null,lng:null,archived:false};showEditor(old?'Edit '+st.name:'Add a stop',`<form id="stop-form"><p class="muted">A stop can be a city, region or any label that helps you plan.</p>${field('Stop name','name',st.name,'text','required maxlength="100"')}${field('Location / region','location',st.location||'')}<div class="form-grid">${field('Start date (optional)','startDate',st.startDate||'','date')}${field('Nights','nights',st.nights??1,'number','max="365"')}</div>${placeSearchHTML(st.location||st.name)}<div hidden>${field('Latitude (optional)','lat',st.lat??'','number','min="-90" max="90"')}${field('Longitude (optional)','lng',st.lng??'','number','min="-180" max="180"')}</div>${field('IANA time zone (optional)','timeZone',st.timeZone||'','text','placeholder="Europe/London"')}${field('Notes','notes',st.notes||'','textarea')}<button class="primary">${old?'Save stop':'Create stop'}</button></form>${old?`<div class="editor-actions">${optButton('Remove stop from plan','archive-stop',`data-id="${id}"`,'danger')}</div>`:''}`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();const data=formValues(e.target),changes=[['stops',st.id,{...st,...data,nights:data.nights??1,startDate:data.startDate||null}]];if(!old){const gid=uid();changes.push(['groups',gid,{id:gid,scenarioId:sid,stopId:st.id,name:'Accommodation',type:'hotel',selectedId:null,allowance:null,position:0,notes:'',archived:false}]);}else{const delta=st.startDate&&data.startDate?C.dayNumber(data.startDate)-C.dayNumber(st.startDate):0;if(delta)changes.push(...shiftStopDetails(st,delta));}addChanges(changes,'Edit stop');editor.pendingSave=null;if(!afterSave)editor.close();render();afterSave?.(st.id);};wirePlaceSearch(editor.querySelector('#stop-form'));wireEditorActions();}
 function shiftStopDetails(st,delta){const changes=[],gids=new Set(C.groups(S,st.scenarioId,st.id).map(g=>g.id));for(const d of vals(S.days).filter(d=>alive(d)&&d.stopId===st.id))changes.push(['days',d.id,{...d,date:C.datePlus(d.date,delta)||null}]);for(const o of vals(S.options).filter(o=>alive(o)&&gids.has(o.groupId))){const next=copy(o);for(const p of next.parts?.length?next.parts:[next])if(!C.booking(S,p))for(const k of ['startDate','endDate'])if(p.fields[k])p.fields[k]=C.datePlus(p.fields[k],delta);changes.push(['options',o.id,next]);}return changes;}
-function openDay(id=null,stopId=null){const old=id&&S.days[id],st=S.stops[old?.stopId||stopId],days=vals(S.days).filter(x=>alive(x)&&x.stopId===st?.id),d=old||{id:uid(),scenarioId:sid,stopId:st?.id||null,position:days.length,date:st?.startDate?C.datePlus(st.startDate,days.length):null,title:'',notes:'',archived:false};showEditor(old?'Edit day':'Plan a day',`<form id="day-form">${field('Title','title',d.title||'')}${select('Stop','stopId',d.stopId||'',[['','Unassigned'],...C.stops(S,sid).map(s=>[s.id,s.name])])}<div class="form-grid">${field('Relative day (starting at 1)','relativeDay',Number(d.position||0)+1,'number','required min="1" max="365"')}${field('Exact date (optional)','date',d.date||'','date')}</div>${field('Notes','notes',d.notes||'','textarea')}<button class="primary">Save day</button></form>${old?`<div class="editor-actions">${optButton('Remove day and keep ideas and costs','archive-day',`data-id="${id}"`,'danger')}</div>`:''}`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();const data=formValues(e.target);addChanges([['days',d.id,{...d,title:data.title,notes:data.notes,stopId:data.stopId||null,position:Number(data.relativeDay)-1,date:data.date||null}]],'Edit day');editor.pendingSave=null;editor.close();render();};wireEditorActions();}
+function openDay(id=null,stopId=null,afterSave){const old=id&&S.days[id],st=S.stops[old?.stopId||stopId],days=vals(S.days).filter(x=>alive(x)&&x.stopId===st?.id),d=old||{id:uid(),scenarioId:sid,stopId:st?.id||null,position:days.length,date:st?.startDate?C.datePlus(st.startDate,days.length):null,title:'',notes:'',archived:false};showEditor(old?'Edit day':'Plan a day',`<form id="day-form">${field('Title','title',d.title||'')}${select('Stop','stopId',d.stopId||'',[...(afterSave?[]:[['','Unassigned']]),...C.stops(S,sid).map(s=>[s.id,s.name])])}<div class="form-grid">${field('Relative day (starting at 1)','relativeDay',Number(d.position||0)+1,'number','required min="1" max="365"')}${field('Exact date (optional)','date',d.date||'','date')}</div>${field('Notes','notes',d.notes||'','textarea')}<button class="primary">Save day</button></form>${old?`<div class="editor-actions">${optButton('Remove day and keep ideas and costs','archive-day',`data-id="${id}"`,'danger')}</div>`:''}`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();const data=formValues(e.target);addChanges([['days',d.id,{...d,title:data.title,notes:data.notes,stopId:data.stopId||null,position:Number(data.relativeDay)-1,date:data.date||null}]],'Edit day');editor.pendingSave=null;editor.close();render();afterSave?.(d.id);};
+ if(!old){
+  const form=editor.querySelector('#day-form');
+  let edited=false;
+  for(const input of [form.elements.relativeDay,form.elements.date])input.oninput=()=>{edited=true;};
+  form.elements.stopId.onchange=()=>{
+   if(edited)return;
+   const stop=S.stops[form.elements.stopId.value];
+   const count=vals(S.days).filter(day=>alive(day)&&day.stopId===stop?.id).length;
+   form.elements.relativeDay.value=count+1;
+   form.elements.date.value=stop?.startDate?C.datePlus(stop.startDate,count):'';
+  };
+ }
+ wireEditorActions();
+}
 function openDayIdea(dayId){
  const day=S.days[dayId],options=vals(S.options).filter(o=>alive(o)&&o.scenarioId===day.scenarioId&&['activity','restaurant','idea'].includes(o.type));
  const used=new Set(options.map(o=>o.ideaId));
- const ideas=vals(U.ideas).filter(i=>alive(i)&&!used.has(i.id)&&['activity','restaurant','idea'].includes(i.type));
+ const stop=S.stops[day.stopId];
+ const ideas=tripIdeas().filter(i=>!used.has(i.id)&&canSchedule(i)).sort((a,b)=>Number(matchesStop(b,stop))-Number(matchesStop(a,stop)));
+ options.sort((a,b)=>Number(S.groups[b.groupId]?.stopId===day.stopId)-Number(S.groups[a.groupId]?.stopId===day.stopId));
  const entries=[...options.map(o=>['option:'+o.id,title(o)+' · '+S.groups[o.groupId]?.name]),
   ...ideas.map(i=>['idea:'+i.id,i.name+(i.location?' · '+i.location:'')])];
- if(!entries.length){toast('There are no saved activities to use yet.');return;}
+ if(!entries.length){
+  showEditor('No saved activities for this trip','<p>Add an activity to this day to save it in your trip ideas.</p><button type="button" class="primary" data-create-activity>Add activity</button>');
+  editor.querySelector('[data-create-activity]').onclick=()=>openActivity(null,dayId);
+  return;
+ }
  simpleForm('Use a saved item',select('Item','item','',[['','Choose an item'],...entries],'required'),data=>{
   const [kind,id]=data.item.split(':');
   if(kind==='option'){openScheduleOption(id,dayId);return;}
@@ -990,7 +1121,7 @@ function openScheduleOption(id,dayId=null){
  const option=S.options[id];
  if(!alive(option))return;
  const days=dayChoices(option.scenarioId);
- if(!days.length){toast('Add an itinerary day first.');return;}
+ if(!days.length){startDay(S.groups[option.groupId]?.stopId||routeStopId,day=>openScheduleOption(id,day));return;}
  const existing=C.scheduledActivity(S,option),fields=option.fields||{};
  const time=existing?.time??fields.startTime??fields.departureTime??'';
  const blocks=(prefs().timeBlocks||[]).map(b=>[b.name,b.name]),block=existing?.timeBlock??fields.timeBlock??'';
@@ -1136,7 +1267,8 @@ function moveStop(id,newPosition){const ss=C.stops(S,sid),from=ss.findIndex(s=>s
 function openMoveStop(id){const ss=C.stops(S,sid);showEditor('Move '+S.stops[id].name,`<form id="move-stop">${select('Position in the journey','position',ss.findIndex(s=>s.id===id),ss.map((s,i)=>[i,(i+1)+' · '+s.name]))}<p class="muted">Its days and flexible plans move with it. Booked dates stay fixed. Existing transport routes are preserved for review.</p><button class="primary">Move stop</button></form>`);editor.querySelector('form').onsubmit=e=>{e.preventDefault();moveStop(id,formValues(e.target).position);editor.close();};}
 function pickIdea(groupId,ideaId=null){
  if(!ideaId){
-  const ideas=vals(U.ideas).filter(alive);
+  const stop=S.stops[S.groups[groupId]?.stopId];
+  const ideas=tripIdeas().sort((a,b)=>Number(matchesStop(b,stop))-Number(matchesStop(a,stop)));
   if(!ideas.length){toast('Save an idea first, or use Add option to enter it here.');return;}
   simpleForm('Choose a saved idea',select('Idea','ideaId','',[['','Choose an idea'],...ideas.map(i=>[i.id,i.name+' · '+(i.location||i.type)])],'required'),
    data=>openAddIdea(groupId,data.ideaId));
@@ -1206,6 +1338,15 @@ function openTripSummary(){
 }
 
 async function dispatch(el){const a=el.dataset.action,id=el.dataset.id,part=el.dataset.part;
+if(a==='skip-guide'){planPreference('skipSetup',true);render();return;}
+if(a==='first-day'){startDay(routeStopId,jumpToDay);return;}
+if(a==='review-prices'){
+ setView('budget');
+ const warning=app.querySelector('.pg-warning');
+ if(warning){warning.open=true;warning.querySelector('summary').focus();}
+ return;
+}
+if(a==='quick-day'){chooseIdeaDay(id,el.dataset.option);return;}
 if(a==='show-journeys'){
  const longest=P.travelDurations(S,id).longest;
  if(!longest)return;
@@ -1231,7 +1372,7 @@ if(a==='budget-discard'){budgetTrial=null;render();return;}
 if(a==='budget-remove-extra'){budgetTrial.extras.splice(Number(el.dataset.index),1);render();return;}
 if(a==='budget-edit-extra'){const i=Number(el.dataset.index),item=budgetTrial.extras[i];if(!item)return;simpleForm('Edit what-if',field('Description','name',item.name,'text','required')+field('Difference','amount',item.amount,'number','required'),d=>{budgetTrial.extras[i]={name:d.name,amount:Number(d.amount)};editor.close();render();});return;}
 if(a==='view'){if(el.dataset.view==='map')resetMapScope();if(el.dataset.view==='ideas')showUnused=false;setView(el.dataset.view);return;}
-if(a==='scenario'){sid=id;routeStopId='';routeJumpId='';resetMapScope();try{localStorage.setItem('furlong.lastScenario.'+tid,id);}catch(_){}render();return;}
+if(a==='scenario'){sid=id;routeStopId='';routeJumpId='';resetMapScope();try{localStorage.setItem('furlong.lastScenario.'+tid,id);}catch(_){}render();restorePlace();return;}
 if(a==='jump'){
  if(el.closest('.city-shortcuts')){jumpToDay(id);return;}
  if(planMapOpen&&matchMedia('(max-width:1099px)').matches){planMapOpen=false;mapOriginKey=mapFocusKey='';}
@@ -1320,7 +1461,12 @@ if(a==='activate-scenario'){editEntity('meta','trip',{activeScenario:id},'trip',
 if(a==='travel-today'||a==='travel-whole'||a==='travel-upcoming'){travelWhole=a==='travel-upcoming'?'upcoming':a==='travel-whole';render();return;}
 if(a==='copy-address'){try{await navigator.clipboard.writeText(el.dataset.address||'');toast('Address copied.');}catch(_){toast(el.dataset.address||'No address saved.');}return;}
 if(a==='dismiss'){const n=C.notices(S,U,sid,fx())[Number(el.dataset.index)],did=uid();if(n){addChanges([['dismissals',did,{id:did,signature:n.id,reason:'Intentional / dismissed',createdAt:new Date().toISOString()}]],'Dismiss notice');render();}return;}
-if(a==='notice'){const n=C.notices(S,U,sid,fx())[Number(el.dataset.index)];if(n)jump(n.target);return;}
+if(a==='notice'){const n=C.notices(S,U,sid,fx())[Number(el.dataset.index)];if(!n)return;
+ if(n.optionId)openOption(n.optionId);
+ else if(n.dayId)jumpToDay(n.dayId);
+ else if(n.groupId&&!C.options(S,n.groupId).length)openAddIdea(n.groupId);
+ else jump(n.groupId||n.target);
+ return;}
 if(a==='confirm-option'){const o=S.options[id];if(part){const parts=copy(o.parts),p=parts.find(x=>x.id===part);p.confirmed=!p.confirmed;editEntity('options',id,{parts},'trip','Confirm option part');}else editEntity('options',id,{confirmed:!o.confirmed},'trip','Confirm option');openOption(id,part);render();return;}
 if(a==='add-part'){
  const fields=field('Part name','name','','text','required')+select('Type','type','transport',templates());
@@ -1395,8 +1541,19 @@ if(a==='logout'){if(queue.length){await flush();if(queue.length){toast('Sync or 
 for(const event of ['wheel','touchstart'])window.addEventListener(event,()=>{routeJumpId='';},{passive:true});
 window.addEventListener('pointerdown',event=>{if(event.target===document.documentElement||event.clientX>=document.documentElement.clientWidth)routeJumpId='';},{passive:true});
 window.addEventListener('keydown',event=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)&&!event.target.matches('input,textarea,select,[contenteditable=true]'))routeJumpId='';});
-window.addEventListener('scroll',()=>{if(!routeFrame)routeFrame=requestAnimationFrame(()=>{routeFrame=0;syncRouteFromScroll();});},{passive:true});
+window.addEventListener('scroll',()=>{if(!routeFrame)routeFrame=requestAnimationFrame(()=>{routeFrame=0;syncRouteFromScroll();
+ if(view==='plan'&&!routeJumpId&&routeStopId){
+  const stop=document.getElementById('stop-'+routeStopId);
+  if(!stop)return;
+  const day=Array.from(stop.querySelectorAll('.itinerary-day')).find(d=>{
+   const rect=d.getBoundingClientRect();return rect.top<=innerHeight*.35&&rect.bottom>innerHeight*.35;
+  });
+  if(window.scrollY===0)rememberPlace(null);
+  else if(day||planPreference('place')?.stopId!==routeStopId)rememberPlace(routeStopId,day?.id.slice(4)||null);
+ }});},{passive:true});
 app.addEventListener('click',event=>{
+ const stopNode=event.target.closest('.stop[data-stop-id]');
+ if(stopNode)rememberPlace(stopNode.dataset.stopId,event.target.closest('.itinerary-day')?.id.slice(4)||null);
  const summary=event.target.closest('.plan-stop-summary,.day-summary');
  if(summary&&!event.target.closest('button')){
   const city=summary.closest('[data-stop-id]');
@@ -1457,7 +1614,7 @@ async function bootstrap(){try{try{db=await openDB();}catch(_){db=null;}
 let cached=null,currentUser=db&&await storeGet('currentUser');if(db&&currentUser)cached=await storeGet(currentUser+':'+tid);
 let data;try{const response=await fetch(`/api/planner/${tid}`,{headers:{'Accept':'application/json'},cache:'no-store'});if(!response.ok||response.redirected){const error=Error('Sign in to open this trip.');error.accessDenied=true;throw error;}data=await response.json();if(!data.state){const error=Error('Sign in to open this trip.');error.accessDenied=true;throw error;}if(db){await storePut('currentUser',data.userId);cached=await storeGet(data.userId+':'+tid);}queue=cached?.queue||[];undo=cached?.undo||[];rates=cached?.rates||rates;offlineReady=cached?.offlineReady||false;if(offlineReady&&('caches' in window)&&!(await caches.has('furlong-offline-v2-'+data.userId+'-'+tid)))offlineReady=false;integrate(data);}catch(error){if(error.accessDenied||!cached)throw error;bundle=cached;S=cached.state;U=cached.user;queue=cached.queue||[];undo=cached.undo||[];rates=cached.rates||rates;offlineReady=cached.offlineReady||false;syncError=navigator.onLine?'Connection unavailable. Working from the last local copy.':'';}
 sid=S.meta.activeScenario||scenarios()[0]?.id;const params=new URLSearchParams(location.search),legacy=params.get('scenario');if(legacy){const match=scenarios().find(s=>String(s.legacyId)===legacy||s.id===legacy);if(match)sid=match.id;}else{try{const last=localStorage.getItem('furlong.lastScenario.'+tid);if(last&&S.scenarios[last]&&!S.scenarios[last].archived)sid=last;}catch(_){}}
-view=['plan','ideas','map','compare','travel','tasks','budget','settings'].includes(params.get('view'))?params.get('view'):'plan';render();await persist();flush();loadRates().then(()=>{if(!editor.open)render();});
+view=['plan','ideas','map','compare','travel','tasks','budget','settings'].includes(params.get('view'))?params.get('view'):'plan';render();if(!params.has('view')&&!location.hash)restorePlace();await persist();flush();loadRates().then(()=>{if(!editor.open)render();});
 window.addEventListener('online',async()=>{syncError='';try{const r=await fetch(`/api/planner/${tid}`,{cache:'no-store'});if(r.ok&&!r.redirected){const fresh=await r.json();if(fresh.userId!==bundle.userId){toast('A different account is signed in. Reload to continue.');return;}integrate(fresh);persist();}}catch(_){}flush();loadRates();render();});window.addEventListener('offline',()=>{persist();render();});window.addEventListener('beforeunload',e=>{if(queue.length&&syncError){e.preventDefault();e.returnValue='';}});setInterval(()=>{if(rates.checkedOn!==today())loadRates();},60000);
 }catch(error){app.innerHTML=`<div class="boot"><span class="wordmark">furlong.</span><h2 style="margin-top:20px">Unable to open this trip</h2><p>${text(error.message||'The workspace could not open.')}</p><p><a class="button primary" href="/login">Sign in</a> <a class="button" href="/">My Trips</a></p></div>`;}}
 // Keep removed planning records discoverable from the idea collection.

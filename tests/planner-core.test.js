@@ -196,3 +196,20 @@ test('allowance comparison handles shared bookings, archived options and zero al
  g.allowance=0;
  assert.deepEqual(C.allowanceImpact(s,g,{}),{allowance:0,selected:false,delta:0});
 });
+
+test('schedule warnings point to the right day, use chronological durations and allow checkout day',()=>{
+ const s=fixture();
+ s.stops.st.name='York';
+ s.days.d={id:'d',scenarioId:'s',stopId:'st',date:'2027-09-03'};
+ s.activities.late={scenarioId:'s',name:'Lunch',dayId:'d',time:'12:00',duration:4};
+ s.activities.early={scenarioId:'s',name:'Walk',dayId:'d',time:'10:00',duration:1};
+ const schedule=()=>C.notices(s,{ideas:{}},'s',{GBP:1.25}).filter(n=>n.kind==='schedule');
+ assert.equal(schedule().length,0);
+ s.activities.early.duration=3;
+ assert.equal(schedule()[0].dayId,'d');
+ s.activities.early.dayId=null;
+ s.days.d.date='2027-09-04';
+ assert.match(schedule()[0].detail,/outside/);
+ s.days.d.archived=true;
+ assert.equal(schedule().length,0);
+});
