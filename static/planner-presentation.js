@@ -191,13 +191,13 @@ function stopChanges(base,other){
  if(common(base,b)!==common(other,a))changes.push('Changes stop order');
  return changes;
 }
-function budgetCategories(s,sid,fx){
+function budgetCategories(s,sid,fx,record){
  const types={hotel:'Accommodation',castle:'Accommodation',accommodation:'Accommodation',flight:'Flights',transport:'Ground transport',activity:'Activities',experience:'Activities',restaurant:'Food',dining:'Food',food:'Food',other:'Other'};
  const sums=new Map(),seen=new Set();
- const add=(name,amount=0,unknown=false)=>{const label=types[String(name||'other').toLowerCase()]||String(name||'Other').replace(/^./,c=>c.toUpperCase());const row=sums.get(label)||{label,amount:0,unknown:0};row.amount+=Number(amount);row.unknown+=Number(unknown);sums.set(label,row);};
- for(const g of C.groups(s,sid)){const o=s.options[g.selectedId];if(live(o)){const v=C.cost(s,o,fx,seen);add(o.type||g.type,v.amount,v.unknown);}else if(g.allowance!=null)add(g.type,g.allowance);}
- add('food',s.scenarios[sid]?.foodAllowance||0);
- for(const e of values(s.expenses).filter(e=>live(e)&&e.scenarioId===sid&&!e.coveredByAllowance)){const v=C.cost(s,{id:e.id,expenseId:e.id,quote:{amount:e.amount,currency:e.currency||s.meta.currency,basis:'total'}},fx);add(e.category,v.amount,v.unknown);}
+ const add=(name,amount=0,unknown=false,source,provisional=false)=>{const label=types[String(name||'other').toLowerCase()]||String(name||'Other').replace(/^./,c=>c.toUpperCase());const row=sums.get(label)||{label,amount:0,unknown:0};row.amount+=Number(amount);row.unknown+=Number(unknown);sums.set(label,row);record?.(label,{amount,unknown,provisional},source);};
+ for(const g of C.groups(s,sid)){const o=s.options[g.selectedId];if(live(o)){const v=C.cost(s,o,fx,seen);add(o.type||g.type,v.amount,v.unknown,o,v.provisional);}else if(g.allowance!=null)add(g.type,g.allowance,false,g.name+' allowance');}
+ add('food',s.scenarios[sid]?.foodAllowance||0,false,'Food allowance');
+ for(const e of values(s.expenses).filter(e=>live(e)&&e.scenarioId===sid&&!e.coveredByAllowance)){const v=C.cost(s,{id:e.id,expenseId:e.id,quote:{amount:e.amount,currency:e.currency||s.meta.currency,basis:'total'}},fx);add(e.category,v.amount,v.unknown,e);}
  return [...sums.values()].sort((a,b)=>a.label.localeCompare(b.label));
 }
 function lodgingForNight(s,option,date){
@@ -206,5 +206,81 @@ function lodgingForNight(s,option,date){
  if(!validDate(start)||!validDate(end)||date<start||date>=end)return null;
  return {start,end,night:C.dayNumber(date)-C.dayNumber(start)+1,nights:C.dayNumber(end)-C.dayNumber(start)};
 }
-return {travelDurations,stopChanges,budgetCategories,lodgingForNight,routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints,mapOverview,milesBetween};
+// Compare only displayed values. Copies have different database IDs.
+// Subtract the shared occurrences, preserving duplicates in each remaining list.
+function differingItems(lists){
+ if(lists.length<2)return lists;
+ const counts=lists.map(list=>{
+  const map=new Map();
+  for(const item of list)map.set(item,(map.get(item)||0)+1);
+  return map;
+ });
+ return lists.map(list=>{
+  const seen=new Map();
+  return list.filter(item=>{
+   const n=(seen.get(item)||0)+1;seen.set(item,n);
+   return counts.some(map=>(map.get(item)||0)<n);
+  });
+ });
+}
+function comparisonPlan(s,user,sid,fx,sortActivities){
+ const stops=C.stops(s,sid),groups=C.groups(s,sid),budget=C.budget(s,sid,fx);
+ const days=stops.flatMap(st=>values(s.days).filter(d=>live(d)&&d.scenarioId===sid&&d.stopId===st.id))
+  .sort((a,b)=>(itineraryDayDate(s,a)||'9999').localeCompare(itineraryDayDate(s,b)||'9999')||C.byPosition(a,b));
+ const items=new Map(),missing=[],recheck=[],decisions=[],stays=[],journeys=[];
+ const categories=budgetCategories(s,sid,fx,(label,cost,source)=>{
+  const group=s.groups[source.groupId];
+  const name=typeof source==='string'?source:group?C.title(source,user):source.name||label;
+  const context=group&&(s.stops[group.stopId]?.name||group.name);
+  if(!items.has(label))items.set(label,[]);
+  items.get(label).push({name:context&&context!==name?context+' · '+name:name,...cost});
+  if(cost.unknown)missing.push(name);
+  if(cost.provisional)recheck.push(name);
+ });
+ const schedule=days.map(d=>{
+  const date=itineraryDayDate(s,d),city=s.stops[d.stopId].name;
+  const activities=values(s.activities).filter(a=>live(a)&&a.scenarioId===sid&&a.dayId===d.id)
+   .sort(sortActivities||C.byPosition).map(a=>{
+    const name=a.name||user.ideas[a.ideaId]?.name||'Activity';
+    if(!live(s.options[a.optionId]))missing.push(name);
+    return [a.time||a.timeBlock,name].filter(Boolean).join(' · ');
+   });
+  return {date,city,title:d.title||'',activities,connections:[],overnight:[]};
+ });
+ let pendingTravel=false;
+ for(const group of groups){
+  const o=s.options[group.selectedId],city=s.stops[group.stopId]?.name;
+  if(!live(o)){
+   decisions.push([city,group.name||group.type||'Option'].filter(Boolean).join(' · '));
+   if(['flight','transport'].includes(group.type))pendingTravel=true;
+   continue;
+  }
+  const f=C.booking(s,o)?.fields||o.fields||{},name=C.title(o,user);
+  if(['hotel','castle','accommodation'].includes(o.type)){
+   for(const day of schedule){
+    if(lodgingForNight(s,o,day.date))day.overnight.push('Stay · '+name);
+   }
+   stays.push([city,name,[f.startDate,f.endDate].filter(Boolean).join(' – ')].filter(Boolean).join(' · '));
+  }
+  if(['transport','flight'].includes(o.type)){
+   const legs=(o.parts?.length?o.parts:[o]).filter(live).map(part=>{
+    const fields=C.booking(s,part)?.fields||part.fields||{};
+    return [fields.mode,[fields.origin,fields.destination].filter(Boolean).join(' → '),fields.startDate,fields.departureTime,fields.arrivalTime].filter(Boolean).join(' · ');
+   });
+   const departure=o.parts?.[0]?.fields?.startDate||f.startDate||group.startDate;
+   const day=schedule.find(d=>d.date&&d.date===departure);
+   if(day)day.connections.push('Travel · '+[...new Set([group.name,name].filter(Boolean))].join(' · '));
+   journeys.push([...new Set([group.name,name,...legs])].filter(Boolean).join(' · '));
+  }
+ }
+ const warnings=C.notices(s,user,sid,fx).filter(n=>!['decision','quote'].includes(n.kind))
+  .map(n=>[n.name,n.detail].join(' · '));
+ for(const w of itineraryDateReview(s,sid).warnings)warnings.push([C.title(w.option,user),...w.messages].join(' · '));
+ const travel=travelDurations(s,sid);
+ const nights=stops.length&&stops.every(st=>st.nights!=null&&st.nights!=='')?stops.reduce((sum,st)=>sum+Number(st.nights),0):null;
+ return {scenario:s.scenarios[sid],stops,schedule,nights,budget,categories,items,travel,journeys,stays,missing,recheck,decisions,warnings,
+  travelComplete:!pendingTravel&&!travel.unknown&&travel.total>0,
+  priceComplete:!missing.length&&!recheck.length&&!decisions.length&&!!stops.length};
+}
+return {comparisonPlan,differingItems,travelDurations,stopChanges,budgetCategories,lodgingForNight,routeStops,stopItinerary,itineraryDayDate,validDate,tripContext,itineraryDateReview,comparisonFacts,optionStatuses,ideaOptions,coordinates,mapPoints,mapOverview,milesBetween};
 });

@@ -321,3 +321,45 @@
  .start-guide li,.start-guide li button {width:100%;text-align:left}
  .plan-review>button {white-space:normal;text-align:left}
 }
+
+/* Itinerary comparison */
+.compare-panel {min-width:0;max-width:100%;--cmp-line:#334862}
+.compare-controls,.compare-switch {display:flex;gap:10px 16px;align-items:end;flex-wrap:wrap}
+.compare-controls {margin:16px 0}
+.compare-controls label {margin:0;min-width:0;max-width:100%}
+.compare-controls select {width:100%;min-width:0;margin-bottom:0}
+#app .compare-toggle {display:flex;align-items:center;gap:9px;min-height:42px;cursor:pointer;color:#e7eef8;font-size:14px}
+.compare-toggle input {margin:0;width:18px;height:18px;accent-color:#efca85}
+.compare-switch {gap:4px;border-bottom:1px solid var(--cmp-line)}
+#app .compare-switch button {background:transparent;border:none;border-radius:0;border-bottom:3px solid transparent;color:#becfe2;box-shadow:none;padding:10px 14px;min-height:42px;font-size:14px}
+#app .compare-switch button[aria-pressed=true] {color:#ffda92;border-bottom-color:#efca85;background:#17283e}
+#app .compare-switch button:hover {background:#20344a}
+.compare-note {color:#b6c7db;font-size:13px;line-height:1.5;margin:12px 0}
+#app .compare-panel .ux-compare {margin:12px 0;max-height:72vh;overflow:auto;scroll-padding-top:85px}
+#app .compare-panel table {table-layout:fixed;min-width:calc(145px + 185px * var(--columns));border-collapse:separate;border-spacing:0}
+#app .compare-panel th,#app .compare-panel td {text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.45;padding:13px 15px}
+#app .compare-panel th:first-child {width:155px}
+#app .compare-panel tbody th {text-transform:none;letter-spacing:0;font-weight:500;color:#b9cde3}
+#app .compare-panel thead th {position:sticky;top:0;z-index:1;background:#15283f;vertical-align:middle}
+#app .compare-panel thead th span {font-size:19px}
+#app .compare-panel thead .compare-baseline {background:#203955;border-top:2px solid #e6c386}
+#app .compare-panel .compare-line {margin-top:6px;color:#cedbed;font-size:13px}
+#app .compare-panel .compare-best {display:table;background:#17403f;color:#b4eddb;padding:3px 7px;margin-top:6px;font-size:12px;border-radius:5px}
+#app .compare-panel summary {color:#efd297;cursor:pointer;margin-top:6px}
+#app .compare-panel .compare-empty {text-align:center;padding:28px 10px;color:#d1dfec}
+#app .compare-panel .add-row {margin:0;flex-wrap:wrap;gap:6px}
+@media(max-width:850px){
+ #app .compare-panel table {min-width:0;display:block}
+ .compare-panel thead,.compare-panel tbody {display:block}
+ .compare-panel thead {position:sticky;top:0;z-index:2}
+ .compare-panel tr {display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+ #app .compare-panel tr th:first-child,.compare-empty {grid-column:1/-1;width:100%}
+ #app .compare-panel thead th:first-child {display:none}
+ #app .compare-panel th,#app .compare-panel td {padding:10px;font-size:13px}
+ #app .compare-panel tbody th {background:#11243a;padding:7px 10px;color:#e7cf9e}
+ #app .compare-panel thead th span {font-size:16px}
+ .compare-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .compare-toggle {grid-column:1/-1}
+ #app .compare-switch button {padding:7px 8px;font-size:13px}
+ #app .compare-panel .add-row button {width:100%;white-space:normal;min-height:40px}
+}

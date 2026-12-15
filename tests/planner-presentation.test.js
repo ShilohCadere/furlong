@@ -147,3 +147,54 @@ test('city overview excludes every other layer until a city or day is chosen',()
  }
  assert.deepEqual([s,u],original);
 });
+
+test('comparison isolates plans and reconciles costs without changing records',()=>{
+ const s=fixture();
+ s.activities.a={scenarioId:'s',name:'Garden',dayId:'d'};
+ s.activities.b={scenarioId:'s',name:'Museum',dayId:'d',archived:true};
+ s.activities.c={scenarioId:'other',name:'Other trip',dayId:'d'};
+ s.expenses={};
+ s.expenses.x={id:'x',scenarioId:'s',name:'Taxi',category:'transport',amount:20,currency:'USD'};
+ s.expenses.y={id:'y',scenarioId:'s',name:'Lunch',category:'food',amount:40,coveredByAllowance:true};
+ s.scenarios.s.foodAllowance=80;
+ const before=structuredClone(s),r=P.comparisonPlan(s,user(),'s',{USD:1});
+ assert.deepEqual(r.schedule[0].activities,['Garden']);
+ assert.equal(r.schedule[0].city,'Edinburgh');
+ assert.deepEqual(r.missing,['Garden']);
+ assert.equal(r.priceComplete,false);
+ assert.equal(r.travelComplete,false);
+ assert.equal(r.budget.amount,200);
+ assert.equal([...r.items.values()].flat().reduce((sum,i)=>sum+i.amount,0),r.budget.amount);
+ assert.deepEqual(s,before);
+});
+test('differences hide only occurrences shared across every visible plan',()=>{
+ const rows=[['Stay','Flight','Flight'],['Flight','Stay','Train'],['Stay','Flight']];
+ assert.deepEqual(P.differingItems(rows),[['Flight'],['Train'],[]]);
+ assert.deepEqual(P.differingItems([['Flight'],[]]),[['Flight'],[]]);
+ assert.deepEqual(P.differingItems([['Flight'],['Flight']]),[[],[]]);
+});
+test('unselected and unpriced choices prevent ranking while explicit zero remains priced',()=>{
+ const s=fixture();
+ s.options.o.quote.amount=0;
+ Object.assign(s.options.o.quote,s.options.o.fields);
+ const plan=()=>P.comparisonPlan(s,user(),'s',{USD:1});
+ assert.equal(plan().priceComplete,true);
+ s.options.o.quote.amount=null;
+ assert.equal(plan().priceComplete,false);
+ assert.deepEqual(plan().missing,['Hotel']);
+ s.groups.g.selectedId=null;
+ assert.equal(plan().decisions.length,1);
+ assert.equal(plan().priceComplete,false);
+});
+
+test('day rows show the selected stay and travel without inventing days',()=>{
+ const s=fixture();
+ s.groups.t={id:'t',scenarioId:'s',selectedId:'train',name:'Airport train'};
+ s.options.train={id:'train',groupId:'t',scenarioId:'s',type:'transport',label:'Express',fields:{startDate:'2027-09-02',duration:1}};
+ const plan=P.comparisonPlan(s,user(),'s',{USD:1});
+ assert.equal(plan.schedule.length,1);
+ assert.deepEqual(plan.schedule[0].overnight,['Stay · Hotel']);
+ assert.deepEqual(plan.schedule[0].connections,['Travel · Airport train · Express']);
+ assert.equal(plan.travel.total,1);
+ assert.equal(plan.travelComplete,true);
+});
