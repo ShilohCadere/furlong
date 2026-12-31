@@ -9,3 +9,30 @@
 .illustrated-empty p{max-width:430px;margin:10px auto 18px}
 .illustrated-empty button{margin-inline:auto}
 @media(max-width:700px){.brand .brand-mark{flex-basis:34px;width:34px;height:34px}.brand .brand-mark .furlong-bear-mark,.sidebar .brand .brand-mark img{width:34px;height:34px}.brand-empty-art{max-width:200px;margin-bottom:16px}.brand-empty-art img{max-height:140px}}
+
+/* Furlong 05. Keep the original text as an accessible name. */
+:root{--gold:#f4be4f;--font:"DM Sans","Segoe UI",sans-serif;--serif:Newsreader,Georgia,serif}
+body .sidebar .brand,body .auth-story .brand{
+  display:block;position:relative;width:min(158px,100%);height:46px;
+  background:transparent url("furlong.svg?v=5") left center/contain no-repeat;
+  padding:0;flex-shrink:0;
+}
+body .brand:has(.brand-mark) :is(.wordmark,.brand-wordmark,.brand-mark){
+  position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+}
+body .auth-shell .auth-story{background:#071f2b}
+body .auth-story .brand{width:min(210px,100%);height:60px}
+body .auth-route span{background:#103445;border-color:#476773}
+body .auth-route{background:#123948;border-color:#355664}
+body .auth-sample{background:#103445;border-color:#406372}
+body .auth-sample small{color:#f4be4f}
+@layer furlong-palette{
+ :root{--bg:#071f2b!important;--panel:#103445!important;--m-gold:#f4be4f;--navy-card:#123949;--navy-line:#385867}
+ body .sidebar{background:#071f2b!important}
+ body .auth-entry,body .trip-card{background:#103445!important}
+ body .primary-btn{color:#071f2b!important;background:#f4be4f!important;border-color:#f4be4f!important}
+ body .primary-btn:hover{background:#ffce70!important}
+}
+@media(max-width:700px){
+ body .sidebar .brand,body .auth-story .brand{width:128px;height:36px}
+}

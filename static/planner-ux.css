@@ -163,12 +163,11 @@
  #app .plan-view .topbar [data-action=trip-summary] {max-width:86px;line-height:1.2}
  #app .plan-view .modebar {padding-top:0}
  #app .plan-view .modebar .tabs {gap:12px}
- .plan-view .view-options summary,.plan-view .city-tools summary {min-height:44px;padding-top:12px}
+ .plan-view .view-options summary{min-height:44px;padding-top:12px}
  .plan-view .route-strip {padding:4px 0}
  .plan-view .plan-heading {gap:6px;padding:9px 0;flex-wrap:wrap}
  .plan-view .plan-heading h2 {font-size:23px}
  .plan-view .plan-stop-content {padding:0 12px 8px}
- .plan-view .city-tools {right:12px}
  .plan-view .stop>details>.plan-stop-summary {padding:11px 10px;gap:6px}
  .plan-view .plan-stop-summary .plan-stop-name {font-size:22px}
  .plan-view .plan-stop-summary .plan-summary-meta {font-size:12px}
@@ -188,7 +187,7 @@
  #app .plan-view .route-stops button {padding-inline:7px}
  #app .plan-view .route-stops>li:not(:last-child)::after {min-width:9px}
  #app .plan-view .view-options {z-index:20}
- #app .plan-view .view-options[open]>summary,#app .plan-view .city-tools[open]>summary {color:var(--gold)}
+ #app .plan-view .view-options[open]>summary{color:var(--gold)}
  #app .plan-view .plan-preview button:hover,#app .plan-view .itinerary-activity>button:hover {color:var(--gold);text-decoration:underline}
  #app .plan-view .topbar .title-group {max-width:100%}
  #app .plan-view .day-actions button:first-child,#app .plan-view .city-days-heading [data-action=add-day] {color:var(--gold)}
@@ -221,7 +220,6 @@
  #app .plan-view .day-option .option-summary-price {grid-column:3;max-width:80px;overflow-wrap:anywhere;font-size:13px}
  #app .plan-view .day-option .option-summary::after {display:none}
  #app .plan-view .day-option .quick-edit {grid-column:3}
- #app .plan-view .city-tools .plan-stop-actions {width:min(220px,72vw)}
 }
 @media screen and (min-width:701px) and (max-width:960px){
  #app .shell.plan-view .topbar {background-position:center,calc(100% + 70px) top;background-size:100% 100%,auto 105px}
@@ -259,7 +257,7 @@
   content:"";position:absolute;z-index:-1;pointer-events:none;
   top:53%;left:50%;height:158%;aspect-ratio:3;transform:translate(-50%,-53%);
   background:
-   url("brand/bear-walking.svg?v=1") 44% 55% / 24% auto no-repeat,
+   url("brand/bear-walking.svg?v=5") 44% 55% / 24% auto no-repeat,
    radial-gradient(ellipse 15% 18% at 45% 52%,#021e35 42%,transparent),
    url("brand/polar-horizon.webp?v=2") center / 100% 100% no-repeat;
   mask-image:linear-gradient(90deg,transparent,black 28% 72%,transparent);
@@ -363,3 +361,36 @@
  #app .compare-switch button {padding:7px 8px;font-size:13px}
  #app .compare-panel .add-row button {width:100%;white-space:normal;min-height:40px}
 }
+
+/* Common planning actions stay in flow, including on narrow screens. */
+#app .plan-view .plan-stop-actions{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;
+ position:static;margin:0;padding:8px 0 4px;gap:4px 12px;width:auto;
+}
+#app .plan-view .plan-stop-actions button{font-size:13px;padding:5px 7px}
+#app .plan-view .plan-stop-content>.city-days-heading,#app .plan-view .plan-stop-note{padding-right:0}
+#app .city-services{margin-top:10px;border-top:1px solid #395966;padding-top:10px}
+#app .city-services .city-days-heading{flex-wrap:wrap;gap:6px}
+#app .city-services .option-summary{flex-wrap:wrap}
+#app .city-services .option-summary-main{min-width:0;overflow-wrap:anywhere}
+#app .city-services .option-summary button{font-size:13px;padding:6px 9px}
+#app .city-services [data-action=option-price],#app .city-services [data-action=new-stay]{color:var(--gold)}
+#app .shell{--bg:#071f2b;--panel:#103445;--card:#153d4c;--gold:#f4be4f;--line:#385866;background:var(--bg)}
+#app .sidebar,#app .main{background:#071f2b}
+#app .plan-view :is(.start-guide,.plan-review,.rail-card,.plan-timeline>.stop){background:#103241;border-color:#345462}
+#app .plan-view .stop>details>.plan-stop-summary{background:#163f50}
+#app .shell :is(.topbar h1,.plan-stop-name,.city-shortcuts h3){font-family:var(--serif)}
+#app .nav-stack button.active{background:#174451;color:var(--gold)}
+@media(max-width:700px){
+ #app .city-services .option-summary-main{flex-basis:100%}
+ #app .city-services .option-summary-price{flex-basis:100%;max-width:none}
+ #app .city-services .option-summary button{min-height:44px}
+}
+#app .city-services .itinerary-group{background:#0c2735;border-color:#365665}
+#app .city-services .itinerary-option{background:#123443}
+#app .city-services .itinerary-option.selected{background:#194252}
+#app .city-services .group-content{padding-top:0}
+#app .city-services .option-entry-actions{margin-top:7px}
+#app .city-services [data-action=add-option]{border:1px solid #d7b265;color:#ffcf70;background:#102c3b}
+#app .plan-stop-actions button:not(.drag-handle){background:transparent;border:0;color:#d8e5eb}
+#app .plan-stop-actions button:hover{color:#ffcf70;text-decoration:underline}

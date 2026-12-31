@@ -1,0 +1,65 @@
+/* Shared Furlong identity across authentication, library and live planner. */
+:root{--bg:#0b2532!important;--panel:#123443!important;--card:#143949;--surface:#123443;--surface-raised:#153d4c;--text:#f1eee6;--muted:#c3d3d7;--line:#395967;--gold:#f2c97c;--action:#91d8d6;--editor-page:#0b2532;--editor-panel:#123443;--editor-text:#f1eee6;--editor-sub:#c3d3d7;--editor-line:#395967;--editor-accent:#f2c97c;--editor-action:#91d8d6;--serif:Georgia,serif;color-scheme:dark}
+:root[data-tone=light]{color-scheme:light;--bg:#eee9dd!important;--panel:#f7f3e9!important;--card:#f7f3e9;--surface:#f7f3e9;--surface-raised:#f7f3e9;--text:#102f3e;--muted:#415967;--line:#bfb8a8;--gold:#79500c;--silver:#415967;--action:#075d60;--editor-page:#eee9dd;--editor-panel:#f7f3e9;--editor-text:#102f3e;--editor-sub:#415967;--editor-line:#bfb8a8;--editor-accent:#79500c;--editor-action:#075d60;--error:#96362b}
+body,#app .shell,#app .main,.app-layout,.main-content{background:var(--editor-page)!important;color:var(--editor-text)!important}
+#app .shell{--bg:var(--editor-page);--panel:var(--editor-panel);--card:var(--editor-panel);--text:var(--editor-text);--muted:var(--editor-sub);--line:var(--editor-line);--gold:var(--editor-accent)}
+#app .shell,#app .main{min-width:0}
+#app .shell{display:block}.main{max-width:1500px;width:100%;margin:auto}
+body .sidebar,#app .sidebar{background:#071f2b!important;color:#f1eee6!important}
+#app .sidebar{position:relative;display:flex;flex-direction:row;align-items:center;height:auto;min-height:74px;gap:16px;padding:12px max(20px,4vw);border:0;flex-wrap:wrap}
+#app .sidebar .brand{width:145px;height:44px}#app .sidebar .nav-stack{display:flex;flex-direction:row;flex-wrap:wrap;flex:1;align-items:center;justify-content:center;gap:4px;min-width:0}
+#app .nav-stack button{background:transparent!important;box-shadow:none;border:0;border-radius:0;color:#d8e5eb;padding:9px 11px;font-size:13px;min-height:44px}
+#app .nav-stack button.active{border-bottom:2px solid #f2c97c;color:#f2c97c!important}
+#app .nav-stack .nav-symbol{display:none}#app .sidebar-footer{display:flex;gap:8px;align-items:center;padding:0;margin:0;border:0;font-size:13px}#app .sidebar .mobile-account{display:none}
+.appearance-control{display:inline-flex!important;align-items:center;gap:0;width:auto;min-width:75px}.appearance-select{width:auto!important;min-height:40px;padding:7px 8px!important;background:#123443!important;color:#f1eee6!important;border:1px solid #597480!important;border-radius:6px}
+#app .topbar,#app .plan-view .topbar{padding:28px 30px;border:0;border-radius:6px;min-height:145px;background:linear-gradient(100deg,#071f2b 18%,#071f2bda 48%,#071f2b77),var(--destination,none) center 48%/cover no-repeat!important;color:#f1eee6}
+#app .topbar h1{font:clamp(32px,4vw,56px)/1.1 Georgia,serif;color:#f1eee6}#app .topbar .trip-context,#app .topbar .trip-context li,#app .topbar .sync{color:#e5e6e0!important}
+[data-cover=kyoto]{--destination:url("cover-kyoto.svg")}[data-cover=highlands]{--destination:url("cover-highlands.svg")}[data-cover=amsterdam]{--destination:url("cover-amsterdam.svg")}[data-cover=fuji]{--destination:url("cover-fuji.svg")}[data-cover=none]{--destination:url("bear-walking.svg")}
+#app .topbar[data-cover=none]{--destination:none}
+#app .shell :is(h1,h2,h3,h4),.main-content h1,.main-content h2,.auth-entry h1{font-family:Georgia,serif;font-weight:400}
+#app .shell :is(.rail-card,.stop,.day,.itinerary-group,.comparison-option,.travel-item,.travel-hero,.booking-card,.settings-panel,.research-card,.compare-panel,.plan-review,.start-guide,.money-card,.idea-city,.idea-section,.transfer,.task-card,.playground-panel,.budget-choice,.budget-city,.city-services,.map-point){background:var(--editor-panel);color:var(--editor-text);border-color:var(--editor-line)}
+#app .shell :is(.section-title,.city-days-heading,.option-summary-main,.plan-stop-name){color:var(--editor-text)}
+#app .shell :is(input,select,textarea),#editor :is(input,select,textarea),.trip-form :is(input,select,textarea){background:var(--editor-panel)!important;color:var(--editor-text)!important;border-color:var(--editor-line)!important;min-height:44px}
+#app .shell button:not(.primary):not(.nav-stack button),#editor button:not(.primary){background:var(--editor-panel);color:var(--editor-action);border-color:var(--editor-line)}
+#app button.primary,#editor button.primary,.primary-btn{background:#f2c97c!important;color:#102f3e!important;border-color:#d6b063!important}
+#app :is(.topbar,.sidebar) button:not(.primary){background:#123443;color:#e5e6e0;border-color:#58747c}
+#app .plan-view .plan-stop-summary{background:var(--editor-panel)!important;color:var(--editor-text)!important}
+#app .shell :is(.muted,small,.plan-summary-meta),#editor :is(.muted,label,small){color:var(--editor-sub)}
+#app .shell :is(.option-summary-price,.money-card strong,.plan-stop-name){color:var(--editor-text)!important}
+#app .shell :is(.note,.plan-stop-note,.plan-context){color:var(--editor-sub)}
+#editor,#editor .editor-header,.trip-dialog,.auth-entry,.trip-card{background:var(--editor-panel)!important;color:var(--editor-text)!important}
+#editor .editor-body,.trip-dialog .dialog-heading,.trip-dialog label{color:var(--editor-text)}
+#app .shell td,#app .shell th{background:var(--editor-panel);color:var(--editor-text);border-color:var(--editor-line)}
+#app .shell [aria-pressed=true]:not(.nav-stack button){border-color:var(--editor-accent);box-shadow:inset 0 -2px var(--editor-accent)}
+[data-tone=light] #app .shell :is(.idea-city>summary,.option-summary,.day>summary,.budget-choice,.quote-preview,.group-heading,.group-summary,.route-strip,.compare-card,.settings-nav button,.playground-option,.playground-summary>div,.task-card,.notice,.plan-preview,.trip-context),[data-tone=light] #editor :is(.quote-preview,.part){background:var(--editor-panel)!important;color:var(--editor-text)!important;border-color:var(--editor-line)}
+[data-tone=light] #app .shell :is(.idea-city>summary strong,.idea-city>summary span,.research-card h3,.money-card small,.playground-summary strong,.playground-summary small,.playground-option label,.playground-option label strong,.playground-option label small){color:var(--editor-text)!important}
+[data-tone=light] #app .topbar .trip-context{background:transparent!important}
+[data-tone=light] #app .route-strip button,[data-tone=light] #app .route-strip button *{color:var(--editor-text)!important}
+[data-tone=light] #app .shell .badge{color:#fff;background:#28535d}
+[data-tone=light] .primary-btn,[data-tone=light] #app button.primary,[data-tone=light] #editor button.primary{background:#123443!important;color:#fff!important;border-color:#123443!important}
+body .auth-shell .auth-card{max-width:1110px;min-height:620px;background:var(--editor-panel)!important;border-color:var(--editor-line)}
+body .auth-shell .auth-story{background:linear-gradient(0deg,#071f2bf5 0%,#071f2b85 55%,#071f2b22 100%),var(--destination,url("cover-kyoto.svg")) center/cover!important;display:flex;flex-direction:column;justify-content:space-between;color:#f1eee6;min-height:550px}
+.auth-story .editorial-story h2{font:clamp(45px,5vw,76px)/1 Georgia;color:#f1eee6}.editorial-story h2 i{color:#f2c97c}.editorial-story p{font-size:17px;color:#f1eee6!important}.editorial-story .cover-credit{font-size:12px;color:#e9e1d0}
+.auth-entry .appearance-control{position:static;margin-top:12px}.auth-entry .page-subtitle,.auth-entry label,.auth-entry small,.auth-entry .auth-disclaimer{color:var(--editor-sub)!important}.auth-entry input{background:var(--editor-page)!important;color:var(--editor-text)!important;border-color:var(--editor-line)!important}
+.main-content h1 i,.trip-dialog h2 i{color:var(--editor-accent)}
+.trip-card .trip-country-cover{background:linear-gradient(0deg,#071f2be8,#071f2b22),var(--destination,url("cover-highlands.svg")) center/cover!important;color:#fff;min-height:150px}
+.trip-card .trip-details h3,.trip-card .trip-details,.trip-card .trip-status,.trip-card .trip-delete,.trip-card .trip-delete p{color:var(--editor-text)!important}
+.main-content .page-subtitle,.main-content .trip-count,.trip-dialog .dialog-description,.trip-dialog .trip-setup p{color:var(--editor-sub)!important}
+.new-trip-photo{aspect-ratio:3.1;border-radius:7px;margin-bottom:15px;background:var(--destination,url("cover-amsterdam.svg")) center/cover no-repeat}
+.new-trip-photo[data-cover=none]{--destination:url("cover-amsterdam.svg")}
+.trip-dialog{max-width:min(730px,96vw)!important;width:100%;max-height:94dvh}
+@media(max-width:1000px){#app .sidebar .nav-stack{order:3;flex-basis:100%;justify-content:space-between}#app .sidebar .appearance-control{margin-left:auto}#app .sidebar-footer{margin-left:auto}#app .sidebar{gap:4px 12px}}
+@media(max-width:700px){#app .sidebar{padding:8px 14px}#app .nav-stack button{flex:1 0 22%;justify-content:center;white-space:normal;font-size:12px;line-height:1.3;padding:6px 4px}#app .sidebar .brand{width:115px;height:34px}#app .sidebar-footer{display:flex;font-size:12px;gap:4px}#app .sidebar-footer button{padding:4px 5px}#app .topbar,#app .plan-view .topbar{padding:18px;min-height:120px}#app .main{padding:14px 12px 36px}.appearance-select{font-size:12px;min-height:36px}body .auth-shell .auth-story{min-height:180px}.auth-story .editorial-story h2{font-size:39px}.auth-story .editorial-story p{font-size:14px;margin:6px 0}.auth-story .brand{height:34px}.auth-shell .auth-card{min-height:auto}}
+.reservation-layout,.editorial-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:24px;align-items:start}
+.reservation-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.reservation-toolbar label:first-child{flex:1;min-width:160px}.reservation-toolbar label{color:var(--editor-sub)}
+.reservation-stats{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;padding:18px 0;margin-bottom:18px;border-bottom:1px solid var(--editor-line)}
+.reservation-stats strong{display:block;font:clamp(24px,3vw,34px) Georgia;color:var(--editor-text)}
+.reservation-stats small{display:block;color:var(--editor-sub);font-size:12px}
+.reservation-deadlines{background:var(--editor-panel);border:1px solid var(--editor-line);border-radius:8px;padding:19px}
+.reservation-deadlines .date-entry{display:grid;grid-template-columns:65px 1fr auto;align-items:center;min-height:50px;width:100%;text-align:left;border:none!important;border-top:1px solid var(--editor-line)!important;border-radius:0;gap:10px;padding:12px 2px}
+.reservation-deadlines .date-entry time{font:17px Georgia;color:var(--editor-accent)}.date-entry small{display:block;margin-top:4px}
+#reservation-list .booking-card{margin:0;padding:20px 0;border:0;border-top:1px solid var(--editor-line);border-radius:0;background:transparent}#reservation-list .booking-card h3{font:25px Georgia}
+.overview-route{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 26px}.overview-stop{display:grid;text-align:left;flex:1;min-width:150px;gap:6px;padding:16px;border-color:var(--editor-line)!important}
+.overview-stop strong{font:26px Georgia;color:var(--editor-text)}.overview-stop span{font-size:13px;color:var(--editor-sub)}
+.editorial-city{border-top:1px solid var(--editor-line);padding:20px 0}.editorial-options .option-summary{flex-wrap:wrap}
+@media(max-width:800px){.reservation-layout,.editorial-columns{grid-template-columns:1fr;gap:16px}.reservation-deadlines{grid-row:1}.reservation-toolbar label:first-child{min-width:100%;flex-basis:100%}.reservation-toolbar label:nth-child(2){flex:1}.reservation-stats{gap:12px}.overview-stop{min-width:130px}}

@@ -43,7 +43,7 @@
             <header class="page-header">
                 <div>
 
-                    <h1>Your trips</h1>
+                    <h1>My <i>trips.</i></h1>
                     <p class="page-subtitle">
                         Create a trip or continue planning.
                     </p>
@@ -64,7 +64,7 @@
                 <div class="section-heading">
                     <div>
 
-                        <h2>My Trips</h2>
+                        <h2>Your trips</h2>
                     </div>
 
                     <span class="trip-count">
@@ -78,7 +78,7 @@
                         {% for trip in trips %}
                             <article class="trip-card">
                             <a href="{{ url_for('planner_workspace', trip_id=trip.id) }}" class="trip-card-link">
-                                <div class="trip-country-cover"><span>Destination</span><strong>{{ trip.destination or "Destination not set" }}</strong></div>
+                                <div class="trip-country-cover" data-destination="{{ trip.destination or trip.name }}"><span>Destination</span><strong>{{ trip.destination or "Destination not set" }}</strong></div>
 
                                 <div class="trip-details">
                                     <h3>{{ trip.name }}</h3>
@@ -137,9 +137,9 @@
         <div class="dialog-heading">
             <div>
 
-                <h2 id="dialog-title">New trip</h2>
+                <h2 id="dialog-title">Where <i>to?</i></h2>
                 <p id="dialog-description" class="dialog-description">
-                    Give your trip a name. You can add stops and dates later.
+                    Start with a destination or trip name. Everything else can wait.
                 </p>
             </div>
 
@@ -153,16 +153,15 @@
             </button>
         </div>
 
-        <form method="POST" class="trip-form">
+        <div class="new-trip-photo" data-destination="" role="img" aria-label="Destination cover"></div><form method="POST" class="trip-form">
 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <label for="trip-name">Trip name *</label>
+            <label for="trip-name">Trip name</label>
             <input
                 type="text"
                 id="trip-name"
                 name="trip-name"
-                required
                 maxlength="120"
-                placeholder="A summer in Scotland"
+                placeholder="Use destination"
                 autocomplete="off"
             >
 
@@ -175,6 +174,10 @@
                 placeholder="Scotland, United Kingdom"
             >
 
+                <label for="route-start">Arrival date at the first stop (optional)</label>
+                <input id="route-start" name="route-start" type="date">
+                <label for="setup-budget">Trip budget ceiling in USD (optional)</label>
+                <input id="setup-budget" name="setup-budget" type="number" min="0" max="1000000000" step="0.01" placeholder="20000">
             <details class="trip-setup">
                 <summary>Build the route now</summary>
                 <label for="first-route-name">Route name</label>
@@ -186,10 +189,6 @@
                 <div id="route-place-results" aria-live="polite"></div>
                 <p class="muted">Location search by Open-Meteo, using GeoNames data. Choose each matching place to fill its map coordinates.</p>
                 <input type="hidden" name="setup-places" id="setup-places" value="{}">
-                <label for="route-start">Arrival date at the first stop (optional)</label>
-                <input id="route-start" name="route-start" type="date">
-                <label for="setup-budget">Trip budget ceiling in USD (optional)</label>
-                <input id="setup-budget" name="setup-budget" type="number" min="0" max="1000000000" step="0.01" placeholder="20000">
                 <label for="setup-food">Total food allowance in USD (optional)</label>
                 <input id="setup-food" name="setup-food" type="number" min="0" max="1000000000" step="0.01" placeholder="5120">
             </details>
@@ -210,6 +209,6 @@
         </form>
     </dialog>
 
-    <script src="{{ url_for('static', filename='script.js', v='3') }}"></script>
+    <script src="{{ url_for('static', filename='script.js', v='4') }}"></script>
 </body>
 </html>

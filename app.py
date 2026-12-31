@@ -496,6 +496,7 @@ def home():
     if request.method == "POST":
         trip_name = request.form.get("trip-name", "").strip()
         destination = request.form.get("destination", "").strip()
+        trip_name = trip_name or destination[:120]
         first_route = request.form.get("first-route-name", "Main route").strip()
         if not trip_name or len(trip_name) > 120:
             abort(400, "Enter a trip name up to 120 characters.")

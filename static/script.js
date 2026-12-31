@@ -18,6 +18,7 @@ function openTripDialog() {
 
 tripForm.addEventListener("submit", () => {
     const route = tripForm.elements["first-route-name"];
+    tripNameInput.value = tripNameInput.value.trim() || tripForm.elements.destination.value.trim().slice(0,120);
     route.value = route.value.trim() || "Main route";
 });
 
@@ -94,3 +95,6 @@ document.getElementById('find-route-places').addEventListener('click', async () 
     }
     if (search === routeSearch) routeResults.replaceChildren(container);
 });
+
+function validateTripName(){tripNameInput.setCustomValidity(tripNameInput.value.trim()||tripForm.elements.destination.value.trim()?'':'Enter a destination or trip name.');}
+tripForm.addEventListener('input',validateTripName);tripDialog.addEventListener('close',()=>tripNameInput.setCustomValidity(''));newTripButton.addEventListener('click',validateTripName);emptyNewTripButton?.addEventListener('click',validateTripName);
