@@ -74,3 +74,7 @@ body .auth-shell .auth-story{background:linear-gradient(0deg,#071f2bf5 0%,#071f2
  #app .shell .sidebar .nav-stack{gap:4px}
  #app .shell .sidebar .nav-stack button{flex:1 1 calc(25% - 4px);min-width:0;min-height:44px;white-space:normal;font-size:12px;padding:5px 2px}
 }
+/* Keep the trip summary legible over the dark photograph in either appearance. */
+[data-tone=light] #app .shell .topbar .trip-context,
+[data-tone=light] #app .shell .topbar .trip-context li{background:transparent!important;color:#f1eee6!important;border-color:#83949a}
+[data-tone=light] #app .shell .tabs button .active-plan-label{color:#79520c!important}
