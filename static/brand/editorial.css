@@ -149,3 +149,16 @@ body .main-content .trip-card,body .auth-shell .auth-entry {
 #app .shell .plan-heading {gap:12px}
 #app .shell .plan-heading>.quiet {margin-left:auto}
 #app .shell .sidebar .nav-stack button.active {border-bottom-color:transparent;box-shadow:inset 0 -2px #edbd65;border-radius:0}
+
+/* These controls always sit over navy or photography. */
+:root #app .shell.plan-view .topbar button.trip-map-link,
+:root #app .shell .sidebar .sidebar-footer button.quiet {color:#f5f2eb!important}
+:root #app .shell.plan-view .topbar .header-actions button.primary {
+ background:#edbd65!important;color:#101c30!important;border-color:#edbd65!important
+}
+:root[data-tone=light] #app .shell.plan-view :is(.view-options>summary,.plan-nights,.city-days-heading h3,.day-number,.plan-day-content .option-note,.rail-card .budget-limit) {
+ color:#40546d!important
+}
+:root[data-tone=light] #app .shell.plan-view :is(.rail-budget h3,.rail-budget .metric-line.total strong) {
+ color:#79500c!important
+}
