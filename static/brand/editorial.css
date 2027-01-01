@@ -12,9 +12,9 @@ body .sidebar,#app .sidebar{background:#101c30!important;color:#f5f2eb!important
 #app .nav-stack button.active{border-bottom:2px solid #edbd65;color:#edbd65!important}
 #app .nav-stack .nav-symbol{display:none}#app .sidebar-footer{display:flex;gap:8px;align-items:center;padding:0;margin:0;border:0;font-size:13px}#app .sidebar .mobile-account{display:none}
 .appearance-control{display:inline-flex!important;align-items:center;gap:0;width:auto;min-width:75px}.appearance-select{width:auto!important;min-height:40px;padding:7px 8px!important;background:#203653!important;color:#f5f2eb!important;border:1px solid #829ab8!important;border-radius:6px}
-#app .topbar,#app .plan-view .topbar{padding:28px 30px;border:0;border-radius:6px;min-height:145px;background:linear-gradient(100deg,#101c30 18%,#101c30da 48%,#101c3077),var(--destination,url("cover-amsterdam.svg")) center 48%/cover no-repeat!important;color:#f5f2eb}
+#app .topbar,#app .plan-view .topbar{padding:28px 30px;border:0;border-radius:6px;min-height:145px;background:linear-gradient(100deg,#101c30 18%,#101c30aa 40%,#101c3020 70%,#101c3055),var(--destination,url("cover-amsterdam.svg")) center 48%/cover no-repeat!important;color:#f5f2eb}
 #app .topbar h1{font:clamp(32px,4vw,56px)/1.1 Georgia,serif;color:#f5f2eb}#app .topbar .trip-context,#app .topbar .trip-context li,#app .topbar .sync{color:#e5e6e0!important}
-[data-cover=kyoto]{--destination:url("cover-kyoto.svg")}[data-cover=highlands]{--destination:url("cover-highlands.svg")}[data-cover=amsterdam]{--destination:url("cover-amsterdam.svg")}[data-cover=fuji]{--destination:url("cover-fuji.svg")}[data-cover=none]{--destination:url("cover-amsterdam.svg")}
+[data-cover=kyoto]{--destination:url("cover-kyoto.svg")}[data-cover=highlands]{--destination:url("cover-highlands.svg?v=2")}[data-cover=amsterdam]{--destination:url("cover-amsterdam.svg")}[data-cover=fuji]{--destination:url("cover-fuji.svg")}[data-cover=none]{--destination:url("cover-amsterdam.svg")}
 
 #app .shell :is(h1,h2,h3,h4),.main-content h1,.main-content h2,.auth-entry h1{font-family:Georgia,serif;font-weight:400}
 #app .shell :is(.rail-card,.stop,.day,.itinerary-group,.comparison-option,.travel-item,.travel-hero,.booking-card,.settings-panel,.research-card,.compare-panel,.plan-review,.start-guide,.money-card,.idea-city,.idea-section,.transfer,.task-card,.playground-panel,.budget-choice,.budget-city,.city-services,.map-point){background:var(--editor-panel);color:var(--editor-text);border-color:var(--editor-line)}
@@ -42,7 +42,7 @@ body .auth-shell .auth-story{background:linear-gradient(0deg,#101c30f5 0%,#101c3
 .auth-story .editorial-story h2{font:clamp(45px,5vw,76px)/1 Georgia;color:#f5f2eb}.editorial-story h2 i{color:#edbd65}.editorial-story p{font-size:17px;color:#f5f2eb!important}.editorial-story .cover-credit{font-size:12px;color:#e9e1d0}
 .auth-entry .appearance-control{position:static;margin-top:12px}.auth-entry .page-subtitle,.auth-entry label,.auth-entry small,.auth-entry .auth-disclaimer{color:var(--editor-sub)!important}.auth-entry input{background:var(--editor-page)!important;color:var(--editor-text)!important;border-color:var(--editor-line)!important}
 .main-content h1 i,.trip-dialog h2 i{color:var(--editor-accent)}
-.trip-card .trip-country-cover{background:linear-gradient(0deg,#101c30e8,#101c3022),var(--destination,url("cover-highlands.svg")) center/cover!important;color:#fff;min-height:150px}
+.trip-card .trip-country-cover{background:linear-gradient(0deg,#101c30e8,#101c3022),var(--destination,url("cover-highlands.svg?v=2")) center/cover!important;color:#fff;min-height:150px}
 .trip-card .trip-details h3,.trip-card .trip-details,.trip-card .trip-status,.trip-card .trip-delete,.trip-card .trip-delete p{color:var(--editor-text)!important}
 .main-content .page-subtitle,.main-content .trip-count,.trip-dialog .dialog-description,.trip-dialog .trip-setup p{color:var(--editor-sub)!important}
 .new-trip-photo{aspect-ratio:3.1;border-radius:7px;margin-bottom:15px;background:var(--destination,url("cover-amsterdam.svg")) center/cover no-repeat}
@@ -82,7 +82,6 @@ body .auth-shell .auth-story{background:linear-gradient(0deg,#101c30f5 0%,#101c3
 /* Midnight Atlas: separate essential control outlines from quiet dividers. */
 #app .shell :is(input,select,textarea),#editor :is(input,select,textarea),
 .trip-form :is(input,select,textarea),.auth-entry input,
-#app .shell button:not(.primary,.nav-stack button,.topbar button,.sidebar button),
 #editor button:not(.primary) {border-color:var(--control-edge)!important}
 #app .shell button:not(.primary,.sidebar button,.topbar button):is(:hover,[aria-pressed=true]),
 #editor button:not(.primary):hover {background:var(--surface-raised);color:var(--editor-text)}
@@ -110,3 +109,43 @@ body .main-content .trip-card,body .auth-shell .auth-entry {
  }
  body .sidebar :is(.nav-link,.sidebar-footer,.sidebar-footer a) {color:#f5f2eb!important}
 }
+
+/* The itinerary reads as a route and a timeline. Keep secondary actions quiet. */
+#app .shell {
+ --inset:#172a43;
+ --hairline:#ffffff26;
+}
+[data-tone=light] #app .shell {--inset:#eff3f8;--hairline:#101c3033}
+#app .shell.plan-view :is(.rail-card,.start-guide,.plan-review,.plan-timeline>.stop) {
+ background:var(--inset); border-color:var(--hairline);
+ box-shadow:0 4px 14px #06112112;
+}
+#app .shell.plan-view .plan-review {border-left:3px solid var(--editor-accent);padding-block:2px}
+#app .shell .tabs {gap:clamp(4px,1vw,20px);border-bottom:1px solid var(--hairline)}
+#app .shell :is(.tabs,.route-strip,.plan-stop-actions,.plan-heading,.sidebar-footer,.segmented) button:not(.primary),
+#app .shell .topbar button.trip-map-link {
+ background:transparent!important;border-color:transparent!important;
+ color:var(--editor-sub);box-shadow:none;border-radius:5px;
+}
+#app .shell .tabs button:not(.primary) {padding-inline:8px;border-radius:0;font-weight:500}
+#app .shell .tabs button.active:not(.primary) {
+ color:var(--editor-text);box-shadow:inset 0 -2px var(--editor-accent);font-weight:650;
+}
+#app .shell .route-strip {background:transparent;border-color:var(--hairline)}
+#app .shell .route-strip button:not(.primary) {color:var(--editor-text);text-align:left}
+#app .shell .route-strip button strong {color:var(--editor-text)}
+#app .shell .route-strip button small {color:var(--editor-sub)}
+#app .shell .segmented button.active:not(.primary) {
+ background:var(--editor-panel)!important;color:var(--editor-text);box-shadow:inset 0 -2px var(--editor-accent)
+}
+#app .shell :is(.route-strip,.plan-stop-actions,.tabs,.segmented,.plan-heading) button:not(.primary):hover {
+ background:var(--hairline)!important;color:var(--editor-text)
+}
+#app .shell .topbar button.trip-map-link,#app .shell .sidebar-footer button.quiet {color:#f5f2eb}
+#app .shell .topbar button.trip-map-link:hover,#app .shell .sidebar-footer button.quiet:hover {color:#edbd65;text-decoration:underline}
+#app .shell .topbar .header-actions {background:#101c30db;border:1px solid #ffffff24;backdrop-filter:blur(10px)}
+#app .shell .topbar .header-actions button:not(.primary) {background:#ffffff0d;color:#f5f2eb;border-color:#ffffff40}
+#app .shell .topbar .header-actions button:not(.primary):hover {background:#ffffff26}
+#app .shell .plan-heading {gap:12px}
+#app .shell .plan-heading>.quiet {margin-left:auto}
+#app .shell .sidebar .nav-stack button.active {border-bottom-color:transparent;box-shadow:inset 0 -2px #edbd65;border-radius:0}
