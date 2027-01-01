@@ -91,3 +91,22 @@ body :is(.topbar,.sidebar) :focus-visible {outline-color:#edbd65}
 body .main-content .trip-card,body .auth-shell .auth-entry {
  background:var(--editor-panel)!important;color:var(--editor-text)!important;
 }
+
+/* Match the legacy library's priority layer in both appearances. */
+@layer furlong-palette {
+ :root {
+  --bg:var(--editor-page)!important;--panel:var(--editor-panel)!important;
+  --text:var(--editor-text)!important;--soft:var(--editor-sub)!important;
+  --navy-line:var(--editor-line);--m-gold:#edbd65;
+ }
+ body .sidebar {background:#101c30!important}
+ body .auth-shell, body .main-content {background:var(--editor-page)!important;color:var(--editor-text)!important}
+ body .auth-entry,body .auth-card,body .trip-card,body .trip-dialog {
+  background:var(--editor-panel)!important;color:var(--editor-text)!important;
+ }
+ body .primary-btn {background:#edbd65!important;color:#101c30!important;border-color:#edbd65!important}
+ body :is(.auth-entry,.trip-dialog) :is(input,select,textarea) {
+  background:var(--editor-page)!important;color:var(--editor-text)!important;border-color:var(--control-edge)!important;
+ }
+ body .sidebar :is(.nav-link,.sidebar-footer,.sidebar-footer a) {color:#f5f2eb!important}
+}
