@@ -213,3 +213,26 @@ test('schedule warnings point to the right day, use chronological durations and 
  s.days.d.archived=true;
  assert.equal(schedule().length,0);
 });
+
+test('reservation balance converts only the unpaid original amount, matching budget after a refund',()=>{
+ const s=fixture();s.bookings.b={id:'b',quote:{amount:100,currency:'GBP',basis:'total'}};s.options.o.bookingId='b';
+ s.payments.p={id:'p',bookingId:'b',amount:40,currency:'GBP',baseAmount:48,baseCurrency:'USD'};
+ s.payments.r={id:'r',bookingId:'b',amount:10,currency:'GBP',baseAmount:11,baseCurrency:'USD',refund:true};
+ const amounts=C.quoteAmounts(s.bookings.b.quote,Object.values(s.payments),'USD',{GBP:1.3});
+ assert.equal(amounts.paid,37);assert.equal(amounts.balance,91);
+ assert.equal(C.cost(s,s.options.o,{GBP:1.3}).amount,amounts.paid+amounts.balance);
+});
+test('unknown reservation prices and missing rates never become zero balances; true zero remains known',()=>{
+ assert.equal(C.exchange(null,'USD','USD',{}),null);
+ assert.equal(C.quoteAmounts({amount:null,currency:'USD'},[],'USD',{}).balance,null);
+ assert.equal(C.quoteAmounts({amount:100,currency:'GBP'},[],'USD',{}).balance,null);
+ assert.equal(C.quoteAmounts({amount:0,currency:'USD'},[],'USD',{}).balance,0);
+});
+test('reservation actuals retain original payment currency when trip budget currency changes',()=>{
+ const q={amount:100,currency:'GBP',basis:'total'};
+ const payment={amount:40,currency:'GBP',baseAmount:48,baseCurrency:'USD'};
+ const amounts=C.quoteAmounts(q,[payment],'EUR',{GBP:1.2,USD:0.9});
+ assert.ok(Math.abs(amounts.paid-43.2)<1e-9);assert.equal(amounts.balance,72);
+ const missing=C.quoteAmounts(q,[payment],'EUR',{GBP:1.2});
+ assert.equal(missing.missingPaymentRate,true);assert.equal(missing.unknown,true);
+});

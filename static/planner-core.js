@@ -150,16 +150,29 @@ const status=(s,o,g)=>{if(o.parts?.length){const n=o.parts.filter(p=>booking(s,p
 const conditions=f=>Object.fromEntries(['rooms','guests','travelers','vehicles','roomType','baggage'].filter(k=>f?.[k]!==undefined&&f[k]!=='').map(k=>[k,f[k]]));
 function needsRecheck(o){const q=o.quote;if(!q||q.amount===null||q.amount===undefined)return false;return (q.startDate||'')!==(o.fields?.startDate||'')||(q.endDate||'')!==(o.fields?.endDate||'')||Object.entries(q.conditions||{}).some(([k,v])=>JSON.stringify(v)!==JSON.stringify(o.fields?.[k]));}
 const quoteTotal=q=>q?.amount===null||q?.amount===undefined?null:Number(q.amount)*(q.basis==='total'?1:Number(q.quantity??1)*Number(q.units??1));
-const exchange=(amount,currency,base,rates)=>currency===base?Number(amount):rates?.[currency]?Number(amount)*Number(rates[currency]):null;
+// A missing quote is not a zero-price quote, even in the budget currency.
+const exchange=(amount,currency,base,rates)=>amount==null?null:currency===base?Number(amount):rates?.[currency]?Number(amount)*Number(rates[currency]):null;
+// Keep paid amounts at the recorded charge; convert only the unpaid original-currency balance.
+function quoteAmounts(q,payments,base,fx){
+ const original=quoteTotal(q);
+ let paid=0,paidOriginal=0,missingPaymentRate=false;
+ for(const p of payments.filter(alive)){
+  const sign=p.refund?-1:1,n=exchange(p.baseAmount||0,p.baseCurrency||base,base,fx);
+  if(n===null)missingPaymentRate=true;else paid+=sign*n;
+  if(p.currency===q?.currency)paidOriginal+=sign*Number(p.amount||0);
+ }
+ const remaining=original===null?null:Math.max(0,original-paidOriginal);
+ const balance=remaining===null?null:exchange(remaining,q.currency||base,base,fx);
+ return {paid,balance,missingPaymentRate,unknown:original===null||balance===null||missingPaymentRate};
+}
 function cost(s,o,fx,seen=new Set()){
 if(o.parts?.length&&!(o.fields?.priceCoversLegs===true&&o.quote?.amount!=null&&!o.parts.some(p=>booking(s,p)||p.quote?.amount!=null))){const list=o.parts.map(p=>cost(s,p,fx,seen));return {amount:list.reduce((n,c)=>n+c.amount,0),unknown:list.some(c=>c.unknown),provisional:list.some(c=>c.provisional),paid:list.reduce((n,c)=>n+c.paid,0)};}
-const reservation=booking(s,o),q=reservation?.quote||o.quote,original=quoteTotal(q),base=s.meta.currency;
+const reservation=booking(s,o),q=reservation?.quote||o.quote,base=s.meta.currency;
 if(reservation&&seen.has(reservation.id))return {amount:0,paid:0,unknown:false,provisional:false};
 if(reservation)seen.add(reservation.id);
-let paid=0,paidOriginal=0,missingPaymentRate=false;
-for(const p of values(s.payments).filter(p=>alive(p)&&(reservation?p.bookingId===reservation.id:o.expenseId?p.expenseId===o.expenseId:p.optionId===o.id))){const sign=p.refund?-1:1,n=exchange(p.baseAmount||0,p.baseCurrency||base,base,fx);if(n===null)missingPaymentRate=true;else paid+=sign*n;if(p.currency===q?.currency)paidOriginal+=sign*Number(p.amount||0);}
-const remaining=original===null?null:Math.max(0,original-paidOriginal),converted=remaining===null?null:exchange(remaining,q.currency||base,base,fx);
-return {amount:paid+(converted??0),unknown:original===null||converted===null||missingPaymentRate,provisional:!reservation&&needsRecheck(o),paid};}
+const payments=values(s.payments).filter(p=>reservation?p.bookingId===reservation.id:o.expenseId?p.expenseId===o.expenseId:p.optionId===o.id);
+const {paid,balance,unknown}=quoteAmounts(q,payments,base,fx);
+return {amount:paid+(balance??0),unknown,provisional:!reservation&&needsRecheck(o),paid};}
 // Compare complete plans so shared bookings and converted prices count only once.
 function allowanceImpact(s,g,fx){
  if(g.allowance==null)return null;
@@ -235,5 +248,5 @@ function previewScenarioShift(s,sid,newStart){
  if(details.some(d=>d.kind==='options'))warnings.push('Saved quotes are unchanged and may need to be rechecked.');
  return {oldStart,newStart,delta,changes,details,held,warnings};
 }
-return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,removeOptionChanges,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,cost,budget,allowanceImpact,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
+return {values,clone,alive,uid,dayNumber,datePlus,byPosition,stops,groups,options,connectionStops,copyOptionDestinations,copyOptionChanges,journeySlots,itemNotes,removeOptionChanges,scheduledActivity,scheduleActivityChange,activityQuoteChanges,title,booking,status,conditions,needsRecheck,quoteTotal,exchange,quoteAmounts,cost,budget,allowanceImpact,duration,zonedStamp,notices,diff,setPath,patch,operations,shiftScenario,previewScenarioShift};
 });
